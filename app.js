@@ -303,6 +303,38 @@
   /* ------------------------------------------------------------------
      6. STATION PAGE
      ------------------------------------------------------------------ */
+  /* The 3D printer (see renderStampPanel): the nozzle sweeps quickly from left
+     to right and back, rises slowly, and the stamp appears behind it layer by
+     layer. Everything below the nozzle is printed; the row under it is
+     printed as far as the nozzle has gone. */
+  function printLayers(onDone) {
+    const X0 = 60, X1 = 180, TOP = 84, BOTTOM = 204, LAYERS = 14, MS = 5000;
+    const band = (BOTTOM - TOP) / LAYERS;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const q = id => document.getElementById(id);
+    const set = (id, attrs) => { const el = q(id); if (el) for (const k in attrs) el.setAttribute(k, String(attrs[k])); };
+    const t0 = performance.now();
+    const frame = now => {
+      if (!q("pr-head")) return;                       // the visitor has left the page
+      const t = reduce ? 1 : Math.min(1, (now - t0) / MS);
+      const sweep = t * LAYERS, k = Math.min(LAYERS - 1, Math.floor(sweep)), u = Math.min(1, sweep - k);
+      const right = k % 2 === 0;
+      const x = right ? X0 + (X1 - X0) * u : X1 - (X1 - X0) * u;
+      const y = BOTTOM - (BOTTOM - TOP) * t;           // rises slowly and steadily
+      set("pr-full", { y: y + band, height: 300 });
+      set("pr-band", { x: right ? X0 : x, y, width: right ? x - X0 : X1 - x, height: band });
+      set("pr-carriage", { x: x - 9 });
+      set("pr-shaft", { x1: x, x2: x, y2: y - 16 });
+      set("pr-nozzle", { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` });
+      if (t < 1) { requestAnimationFrame(frame); return; }
+      set("pr-full", { y: 0, height: 300 });           // all printed
+      set("pr-band", { width: 0, height: 0 });
+      q("pr-head").setAttribute("display", "none");
+      onDone();
+    };
+    requestAnimationFrame(frame);
+  }
+
   /* Quiz: "choice" (options to pick from) or "number" (a count). Hints can be
      opened at any time; the stamp unlocks only once the right answer is found. */
   function quizHTML(q) {
@@ -444,27 +476,44 @@
         <div class="txt"><p><b>${justLanded ? "Stamp collected." : "This stamp is in your passport."}</b></p><p>${more}</p>
         <a class="btn small" href="#passport">Passport and map</a></div>`;
     } else if (st.reveal === "print") {
-      // The stamp is printed layer by layer; then it is tapped to collect.
+      // A 3D printer prints the stamp: the nozzle sweeps quickly from left to
+      // right, rises slowly, and the stamp appears behind it layer by layer.
       const locked = st.quiz && !quizDone;
-      el.innerHTML = `<div class="print-box"><div class="print-out" id="print-out">${stampSVG(st, fmtDate())}</div></div>
+      el.innerHTML = `<div class="print-box">
+          <svg class="printer" id="printer" viewBox="0 0 240 250" role="img" aria-label="A 3D printer prints the stamp layer by layer">
+            <defs><clipPath id="pr-clip">
+              <rect id="pr-full" x="0" y="204" width="240" height="0"/>
+              <rect id="pr-band" x="60" y="204" width="0" height="0"/>
+            </clipPath></defs>
+            <rect x="24" y="18" width="192" height="12" rx="5" fill="#3d4a50"/>
+            <rect x="24" y="22" width="12" height="192" rx="4" fill="#3d4a50"/>
+            <rect x="204" y="22" width="12" height="192" rx="4" fill="#3d4a50"/>
+            <rect x="14" y="214" width="212" height="26" rx="10" fill="#85b8bc" stroke="#3d4a50" stroke-width="2"/>
+            <rect x="84" y="222" width="72" height="9" rx="2" fill="#3d4a50"/>
+            <rect x="44" y="204" width="152" height="8" rx="2" fill="#b9d3d6" stroke="#3d4a50" stroke-width="1.5"/>
+            <g clip-path="url(#pr-clip)">${stampSVG(st, fmtDate(), "printed").replace('<svg class="', '<svg x="60" y="84" width="120" height="120" class="')}</g>
+            <g id="pr-head">
+              <rect id="pr-carriage" x="51" y="18" width="18" height="16" rx="4" fill="#6f8f94" stroke="#3d4a50" stroke-width="1.5"/>
+              <line id="pr-shaft" x1="60" y1="34" x2="60" y2="68" stroke="#3d4a50" stroke-width="5" stroke-linecap="round"/>
+              <g id="pr-nozzle" transform="translate(60 84)"><rect x="-6" y="-16" width="12" height="8" rx="2" fill="#3d4a50"/><path d="M-4 -8H4L0 0Z" fill="#2b3439"/></g>
+            </g>
+          </svg>
+        </div>
         <div class="txt"><p><b>${locked ? "Printing comes after the question." : "Your stamp is printed here, layer by layer."}</b></p>
         <p class="hint" id="print-hint">${locked ? "Answer the question above to unlock it." : "Start the printer. It takes a few seconds."}</p>
         <button type="button" class="btn primary" id="print-go" ${locked ? "disabled" : ""}>Start printing</button>
         <button type="button" class="btn primary" id="collect" hidden>Stamp my passport</button></div>`;
-      $("#print-go").onclick = () => {
-        const out = $("#print-out"), hint = $("#print-hint");
-        $("#print-go").hidden = true;
-        out.classList.add("printing");
-        hint.textContent = "Printing…";
-        setTimeout(() => {
-          if (!out.isConnected || has(st.id)) return;
-          out.classList.add("done");
-          out.onclick = collectNow;
-          hint.textContent = "Done. Tap the stamp or the button to collect it.";
-          $("#collect").hidden = false;
-        }, 3300);
-      };
       $("#collect").onclick = collectNow;
+      $("#print-go").onclick = () => {
+        $("#print-go").hidden = true;
+        $("#print-hint").textContent = "Printing…";
+        printLayers(() => {
+          $("#printer").classList.add("done");
+          $("#printer").onclick = collectNow;
+          $("#print-hint").textContent = "Done. Tap the printer or the button to collect your stamp.";
+          $("#collect").hidden = false;
+        });
+      };
     } else {
       const locked = st.quiz && !quizDone;
       el.innerHTML = `${emptySlot(st)}

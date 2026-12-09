@@ -160,7 +160,7 @@ code { font-family: var(--f-mono); font-size: .88em; background: color-mix(in sr
 /* four stamps across: two per page, always */
 .spread-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.4cqi 3.2cqi; align-content: start; }
 .slot { display: grid; min-width: 0; justify-items: center; gap: 0.6cqi; text-align: center; padding: 0.4cqi 0; }
-.slot .stamp, .slot .empty { width: 18cqi; aspect-ratio: 1; }   /* fits inside its page, even when tilted */
+.slot .stamp, .slot .empty { width: 20cqi; aspect-ratio: 1; }   /* fits inside its page, even when tilted */
 .empty { border: 2px dashed var(--paper-line); border-radius: 50%; display: grid; place-items: center; color: #9aa196; }
 .empty svg { width: 42%; }
 .slot .t { font-size: max(9.5px, 1.6cqi); font-weight: 600; line-height: 1.25; }
@@ -219,7 +219,7 @@ code { font-family: var(--f-mono); font-size: .88em; background: color-mix(in sr
 .quiz .opt[aria-disabled="true"] { cursor: default; }
 .quiz .result { font-weight: 500; }
 
-.stamp-panel { background: var(--paper); color: var(--paper-fg); border-radius: 14px; padding: 20px; display: grid; grid-template-columns: 128px 1fr; gap: 18px; align-items: center; }
+.stamp-panel { background: var(--paper); color: var(--paper-fg); border-radius: 14px; padding: 20px; display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: center; }
 .stamp-panel .stamp, .stamp-panel .empty { width: 128px; aspect-ratio: 1; }
 .stamp-panel .txt { display: grid; gap: 8px; justify-items: start; min-width: 0; }
 .stamp-panel .txt p { font-size: .95rem; }
@@ -301,12 +301,12 @@ pre.code i { font-style: normal; color: #8fb0e8; }
 .num-row input { font: 500 1.1rem/1 var(--f-mono); width: 7em; padding: 10px 12px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); }
 .quiz .opt:disabled { cursor: default; }
 .print-box { display: grid; place-items: center; }
-.print-out { width: 128px; aspect-ratio: 1; clip-path: inset(100% 0 0 0); pointer-events: none; }
-.print-out .stamp { width: 100%; }
-.print-out.printing { animation: printed 3.2s steps(24, end) forwards; }
-.print-out.done { clip-path: none; pointer-events: auto; cursor: pointer; }
-@keyframes printed { to { clip-path: inset(0 0 0 0); } }
-@media (prefers-reduced-motion: reduce) { .print-out.printing { animation: none; clip-path: none; } }
+.printer { width: 150px; height: auto; display: block; }
+.printer.done { cursor: pointer; }
+.printed { transform: none !important; }
+.wgt canvas { display: block; margin: 0 auto; max-width: 360px; border-radius: 12px; background: #07090d; cursor: pointer; }
+.legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .88rem; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
 
 /* ---------- narrow screens ---------- */
 @media (max-width: 560px) {
