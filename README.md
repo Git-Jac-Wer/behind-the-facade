@@ -4,11 +4,11 @@ A QR-code trail through four physics buildings in Im Neuenheimer Feld (IMSEAM, E
 Visitors scan a code next to an exhibit, read about it on their phone, and collect a stamp in a digital passport.
 
 The full guide, with a live stamp gallery and every field explained, is built into the site:
-open `index.html` and go to **How this site works** (address ending in `#guide`).
+open `index.html?organiser#guide` in the browser and go to **How this site works**. Without `?organiser` the guide and QR pages are hidden, as they are for visitors.
 
 ## Try it
 
-Double-click `index.html`. It opens in your browser and works like the real site
+Double-click `index.html`. It opens in your browser and shows the visitor view, like the real site
 (stamps are saved in that browser).
 
 ## What to edit
@@ -30,6 +30,9 @@ Double-click `index.html`. It opens in your browser and works like the real site
 
 ## Stamps
 
+The passport shows the number of stamps collected, not the total, so stations can be added without changing any text.
+Stamps appear on the passport in the order they were collected.
+
 Set in each station's `stamp`: `shape` (`circle`, `hexagon`, `square`, `ticket`), `ink` (colour),
 `icon` (`pendulum`, `field`, `detector`, `prism`, `neuron`, `printer`, `star`) and `label`.
 Or use your own picture with `image: "images/stamps/name.png"`.
@@ -43,8 +46,9 @@ Or use your own picture with `image: "images/stamps/name.png"`.
 
 ## QR codes
 
-Open the site online and go to **QR codes** (`#qr`). It makes one printable A6 sign per station
+Open the site online with `?organiser` at the end of the address (e.g. `…/behind-the-facade/?organiser`) and go to **QR codes** (`#qr`). It makes one printable A6 sign per station
 (code = website address + `#` + station id). Test every code with a phone, then download and print.
+Visitors never see the QR code page or the guide; the `?organiser` address only has to be opened once, the browser remembers it.
 Texts, photos and stamps can change later without reprinting; only a new address or id needs new codes.
 
 ## Good to know

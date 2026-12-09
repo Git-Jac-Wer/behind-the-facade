@@ -21,7 +21,7 @@
 <header class="topbar">
   <div class="topbar-inner">
     <a class="brand" href="#passport" id="brand">Behind the Facade</a>
-    <a class="progress-pill" href="#passport" id="pill">0 / 0 stamps</a>
+    <a class="progress-pill" href="#passport" id="pill">0 stamps</a>
   </div>
 </header>
 
@@ -75,7 +75,8 @@
       <li><span class="flow-k">Read</span><span>The station page shows photos and the explanation, and (optionally) a quiz or an interactive add-on.</span></li>
       <li><span class="flow-k">Stamp</span><span>At the bottom the visitor taps <b>Stamp my passport</b>. The stamp is saved on the phone and appears in the passport.</span></li>
     </ol>
-    <p>The passport is the start page (<code>#passport</code>). It shows all stamps grouped by building, the progress, and a map with every station.</p>
+    <p>The passport is the start page (<code>#passport</code>). Its two open pages hold all the stamps, in the order they were collected. Below is a small 3D model of the buildings with a numbered pin for every station.</p>
+    <p>The passport shows only how many stamps have been collected, not how many there are in total. So new stations can be added at any time without changing any text.</p>
     <div class="note"><b>Where are stamps stored?</b> In the visitor's browser (its "local storage"). There are no accounts and no server, so nothing is collected about visitors. The other side: stamps belong to one phone and one browser, and they disappear if the visitor clears the browser data or uses a private tab.</div>
   </section>
 
@@ -162,6 +163,7 @@
 
   <section id="g-qr">
     <h2>Make the QR codes</h2>
+    <div class="note"><b>Who sees this page?</b> Only organisers. Visitors never see the QR code page or this guide, so the signs lead straight to the stations. To get the links, open the website once with <code>?organiser</code> at the end of the address, e.g. <code>https://your-username.github.io/behind-the-facade/?organiser</code>. The phone remembers it. To hide the links again, open the address with <code>?organiser=off</code>. On your own computer, open <code>index.html?organiser</code> in the browser (paste it into the address bar; double-clicking shows the visitor view).</div>
     <ol class="steps">
       <li>Put the site online first (next section). A QR code made from an address on your own computer only works on your computer.</li>
       <li>Write the public address into <code>url</code> at the top of <code>stations.js</code>, ending in <code>/</code>.</li>

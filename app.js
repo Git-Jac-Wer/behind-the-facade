@@ -5,8 +5,8 @@
      1. Icons for the stamps
      2. Saving stamps on the visitor's phone
      3. Drawing a stamp
-     4. Passport page (start page)
-     5. Map
+     4. Passport page (one double page with all stamps)
+     5. Map (a simplified 3D model of the buildings)
      6. Station page
      7. QR code signs
      8. Organiser guide
@@ -49,21 +49,29 @@
   /* ------------------------------------------------------------------
      2. SAVING STAMPS
      Stamps are kept in the browser's local storage as
-     { "station-id": "date collected" }. Nothing leaves the phone.
+     { "station-id": "time collected" }. Nothing leaves the phone.
+     The order of the stamps in the passport is the order they were collected.
      ------------------------------------------------------------------ */
   const KEY = "btf-passport-v1";
   function loadStamps() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
   let stamps = loadStamps();
   function saveStamps() { try { localStorage.setItem(KEY, JSON.stringify(stamps)); } catch (e) { /* private mode: stamps last until the tab closes */ } }
   const has = id => Boolean(stamps[id]);
-  const collectedCount = () => STATIONS.filter(s => has(s.id)).length;
-  function collect(id) { if (!stamps[id]) { stamps[id] = new Date().toISOString().slice(0, 10); saveStamps(); } }
+  // Collected stations, oldest first. Older saves hold only a date ("2026-12-09"),
+  // newer ones a full time; both sort correctly as text.
+  function collectedIds() {
+    return Object.keys(stamps).filter(id => S[id])
+      .sort((a, b) => (stamps[a] < stamps[b] ? -1 : stamps[a] > stamps[b] ? 1 : 0));
+  }
+  const collectedCount = () => collectedIds().length;
+  const stampsText = n => (n === 1 ? "1 stamp" : `${n} stamps`);
+  function collect(id) { if (!stamps[id]) { stamps[id] = new Date().toISOString(); saveStamps(); } }
   function fmtDate(iso) {
-    const d = iso ? new Date(iso + "T12:00:00") : new Date();
+    const d = !iso ? new Date() : /T/.test(iso) ? new Date(iso) : new Date(iso + "T12:00:00");
     return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase();
   }
   function updatePill() {
-    $("#pill").textContent = `${collectedCount()} / ${STATIONS.length} stamps`;
+    $("#pill").textContent = stampsText(collectedCount());
     $("#brand").textContent = SITE.title;
   }
 
@@ -148,8 +156,7 @@
      ------------------------------------------------------------------ */
   function renderPassport(notice) {
     const view = $("#view-passport");
-    const n = collectedCount(), N = STATIONS.length;
-    const groups = BUILDINGS.map(b => ({ b, list: STATIONS.filter(s => s.building === b.id) })).filter(g => g.list.length);
+    const ids = collectedIds(), n = ids.length, N = STATIONS.length;
     view.innerHTML = `
       ${notice ? `<p class="notice">${esc(notice)}</p>` : ""}
       <header class="mast">
@@ -162,23 +169,17 @@
         <li><b>Read</b>what it shows and how it works</li>
         <li><b>Collect</b>its stamp in this passport</li>
       </ol>
-      <section class="passport" aria-labelledby="pp-title">
-        <div class="cover">
-          <div><p class="eyebrow">${esc(SITE.passportName)}</p><h2 id="pp-title">${esc(SITE.title)}</h2></div>
-          <p class="count">${n} / ${N} stamps</p>
-        </div>
-        <div class="leaf">
-          ${groups.map(g => `
-            <div class="bgroup">
-              <div class="bgroup-head"><b>${esc(g.b.code)}</b><span>${esc(g.b.address)} · ${esc(g.b.name)}</span></div>
-              <div class="slots">${g.list.map(st => `
-                <div class="slot">
-                  ${has(st.id) ? stampSVG(st, fmtDate(stamps[st.id])) : emptySlot(st)}
-                  <span class="t">${esc(st.title)}</span>
-                  <span class="s">${has(st.id) ? "Collected " + esc(fmtDate(stamps[st.id]).toLowerCase()) : "Scan the code at the exhibit"}</span>
-                </div>`).join("")}
-              </div>
-            </div>`).join("")}
+      <section class="passport" aria-label="${esc(SITE.passportName)}">
+        <div class="spread">
+          <div class="spread-top"><span>${esc(SITE.passportName)}</span><span>${esc(stampsText(n))}</span></div>
+          <ol class="spread-grid" aria-label="Stamps, in the order you collected them">
+            ${ids.map(id => `
+              <li class="slot">
+                ${stampSVG(S[id], fmtDate(stamps[id]))}
+                <span class="t">${esc(S[id].title)}</span>
+                <span class="s">Collected ${esc(fmtDate(stamps[id]).toLowerCase())}</span>
+              </li>`).join("")}
+          </ol>
           ${n === N && N > 0 ? `<p class="complete">${esc(SITE.completeText)}</p>` : ""}
         </div>
       </section>
@@ -206,20 +207,84 @@
 
   /* ------------------------------------------------------------------
      5. MAP
-     A drawn map in a 100 x 70 grid. Positions come from "map" in
-     stations.js. With SITE.floorplan set, that picture is used instead
-     of the drawn building blocks.
+     Without a floor plan picture, the map is a small 3D model of the
+     buildings, seen from the street. Sizes come from "buildings" in
+     stations.js, the pins from "map" of each station. With
+     SITE.floorplan set, that picture is shown with numbered dots instead.
      ------------------------------------------------------------------ */
+  const FLOOR_H = 2.7, PIN_H = 9, PIN_R = 3.6;   // storey height, pin height, pin head radius
+  const PIN_BASE = 4.7;                          // pins stand on the glass front, between the ground floor and the roof
+  const ISO_X = Math.cos(Math.PI / 6), ISO_Y = 0.5;   // 30° isometric view
+
   function mapHTML() {
+    return SITE.floorplan ? floorplanHTML() : modelHTML();
+  }
+
+  function stationList() {
+    return `<ol class="maplist">${STATIONS.filter(s => s.map).map(s => `
+        <li><span class="n" style="background:${esc(inkOf(s))}">${numberOf(s)}</span>
+          <span class="${has(s.id) ? "done" : ""}">${esc(s.title)}</span>
+          <span class="b">${esc(buildingOf(s).code)} · ${esc(buildingOf(s).address)}</span></li>`).join("")}
+      </ol>`;
+  }
+
+  function modelHTML() {
+    const seen = [];   // every point drawn, used to size the picture
+    const at = (x, y, z) => { const p = [(x - y) * ISO_X, (x + y) * ISO_Y - z]; seen.push(p); return p; };
+    const poly = (corners, attrs) => `<polygon points="${corners.map(c => at(...c).map(v => v.toFixed(2)).join(",")).join(" ")}" ${attrs}/>`;
+    const seg = (a, b) => { const [x1, y1] = at(...a), [x2, y2] = at(...b); return `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}"/>`; };
+    const edge = 'stroke="#6b7468" stroke-width=".35" stroke-linejoin="round"';
+    const ground = poly([[2, 17, 0], [98, 17, 0], [98, 48, 0], [2, 48, 0]], 'fill="#dde3d8"');
+    const street = poly([[0, 48, 0], [100, 48, 0], [100, 54, 0], [0, 54, 0]], 'fill="#c3cabd"');
+
+    let body = "", labels = "";
+    const blocks = BUILDINGS.filter(b => b.map).slice().sort((p, q) => p.map.x - q.map.x);
+    for (const b of blocks) {
+      const { x, y, w, d } = b.map, x1 = x + w, y1 = y + d, n = b.floors || 3, z = n * FLOOR_H;
+      // the three faces we can see: right side, front (towards the street), roof
+      body += poly([[x1, y, 0], [x1, y1, 0], [x1, y1, z], [x1, y, z]], `fill="#b7c0b3" ${edge}`)
+            + poly([[x, y1, 0], [x1, y1, 0], [x1, y1, z], [x, y1, z]], `fill="#d6dcd1" ${edge}`)
+            + poly([[x, y, z], [x1, y, z], [x1, y1, z], [x, y1, z]], `fill="#eef1ea" ${edge}`);
+      // floors and window columns
+      let lines = "";
+      for (let k = 1; k < n; k++) lines += seg([x, y1, k * FLOOR_H], [x1, y1, k * FLOOR_H]) + seg([x1, y, k * FLOOR_H], [x1, y1, k * FLOOR_H]);
+      for (let k = 1; k < 4; k++) lines += seg([x + w * k / 4, y1, 0], [x + w * k / 4, y1, z]);
+      for (let k = 1; k < 3; k++) lines += seg([x1, y + d * k / 3, 0], [x1, y + d * k / 3, z]);
+      body += `<g fill="none" stroke="#7d8679" stroke-width=".3">${lines}</g>`;
+      // plant room on the roof, at the back
+      const rx = x + w * .55, ry = y + d * .1, rw = w * .3, rd = d * .22, rz = z + 2.2;
+      body += poly([[rx + rw, ry, z], [rx + rw, ry + rd, z], [rx + rw, ry + rd, rz], [rx + rw, ry, rz]], `fill="#b7c0b3" ${edge}`)
+            + poly([[rx, ry + rd, z], [rx + rw, ry + rd, z], [rx + rw, ry + rd, rz], [rx, ry + rd, rz]], `fill="#d6dcd1" ${edge}`)
+            + poly([[rx, ry, rz], [rx + rw, ry, rz], [rx + rw, ry + rd, rz], [rx, ry + rd, rz]], `fill="#eef1ea" ${edge}`);
+      // building name on the street, under the front
+      const [lx, ly] = at(x + w / 2, y1 + 5.4, 0);
+      labels += `<text x="${lx.toFixed(2)}" y="${ly.toFixed(2)}" text-anchor="middle" fill="#1b2230" font-family='${FONT_DISPLAY.replace(/"/g, "")}' font-weight="800" font-size="3.6">${esc(b.code)}</text>`;
+    }
+
+    // stations: a numbered pin standing on the ground floor at the station's spot
+    let pins = "";
+    for (const s of STATIONS.filter(s => s.map)) {
+      const [rx, ry] = at(s.map.x, s.map.y, PIN_BASE), [hx, hy] = at(s.map.x, s.map.y, PIN_BASE + PIN_H);
+      const done = has(s.id), ink = esc(inkOf(s));
+      pins += `<line x1="${rx.toFixed(2)}" y1="${ry.toFixed(2)}" x2="${hx.toFixed(2)}" y2="${hy.toFixed(2)}" stroke="${ink}" stroke-width=".6"/>
+        <circle cx="${rx.toFixed(2)}" cy="${ry.toFixed(2)}" r="1" fill="${ink}"/>
+        <g><circle cx="${hx.toFixed(2)}" cy="${hy.toFixed(2)}" r="${PIN_R}" style="fill:${done ? ink : "#f6f7f3"}" stroke="${ink}" stroke-width=".8"/>
+        <text x="${hx.toFixed(2)}" y="${(hy + 1.15).toFixed(2)}" text-anchor="middle" font-family='${FONT_MONO.replace(/"/g, "")}' font-weight="600" font-size="3.2" fill="${done ? "#ffffff" : ink}">${numberOf(s)}</text></g>`;
+    }
+
+    // size the picture to what is drawn (so it also fits when buildings or pins move)
+    const xs = seen.map(p => p[0]), ys = seen.map(p => p[1]);
+    const minX = Math.min(...xs) - 6, minY = Math.min(...ys) - 6;
+    const width = Math.max(...xs) + 6 - minX, height = Math.max(...ys) + 6 - minY;
+    return `<div class="mapcard">
+      <svg viewBox="${minX.toFixed(1)} ${minY.toFixed(1)} ${width.toFixed(1)} ${height.toFixed(1)}" role="img" aria-label="Simplified 3D model of the buildings, seen from the street, with the stations as numbered pins">${ground}${street}${body}${labels}${pins}</svg>
+      <p class="hint">Simplified model seen from the street, not to scale. Filled pins are stations you have already collected.</p>
+      ${stationList()}
+    </div>`;
+  }
+
+  function floorplanHTML() {
     const pts = STATIONS.filter(s => s.map);
-    const bg = SITE.floorplan
-      ? `<image href="${esc(SITE.floorplan)}" x="0" y="0" width="100" height="70" preserveAspectRatio="xMidYMid meet"/>`
-      : BUILDINGS.filter(b => b.map).map(b => {
-          const m = b.map;
-          return `<rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" rx="1.5" fill="#e3e7df" stroke="#a7aea3" stroke-width=".5"/>
-            <text x="${m.x + 2.4}" y="${m.y + 6.2}" fill="#1b2230" font-family='${FONT_DISPLAY.replace(/"/g, "")}' font-weight="800" font-size="5.4">${esc(b.code)}</text>
-            <text x="${m.x + 2.4}" y="${m.y + 9.8}" fill="#5a6372" font-family='${FONT_MONO.replace(/"/g, "")}' font-size="2.6">${esc(b.address)}</text>`;
-        }).join("");
     const route = pts.map(s => `${s.map.x},${s.map.y}`).join(" ");
     const dots = pts.map(s => {
       const done = has(s.id), ink = esc(inkOf(s));
@@ -227,14 +292,12 @@
         <text x="${s.map.x}" y="${s.map.y + 1.15}" text-anchor="middle" font-family='${FONT_MONO.replace(/"/g, "")}' font-weight="600" font-size="3.2" fill="${done ? "#ffffff" : ink}">${numberOf(s)}</text></g>`;
     }).join("");
     return `<div class="mapcard">
-      <svg viewBox="0 0 100 70" role="img" aria-label="Map of the buildings and stations">${bg}
+      <svg viewBox="0 0 100 70" role="img" aria-label="Map of the stations">
+        <image href="${esc(SITE.floorplan)}" x="0" y="0" width="100" height="70" preserveAspectRatio="xMidYMid meet"/>
         <polyline points="${route}" fill="none" stroke="#7d857b" stroke-width=".5" stroke-dasharray="1.4 1.2"/>${dots}</svg>
-      ${SITE.floorplan ? "" : `<p class="hint">Schematic, not to scale. Filled dots are stations you have already visited.</p>`}
-      <ol class="maplist">${pts.map(s => `
-        <li><span class="n" style="background:${esc(inkOf(s))}">${numberOf(s)}</span>
-          <span class="${has(s.id) ? "done" : ""}">${esc(s.title)}</span>
-          <span class="b">${esc(buildingOf(s).code)} · ${esc(buildingOf(s).address)}</span></li>`).join("")}
-      </ol></div>`;
+      <p class="hint">Filled dots are stations you have already collected.</p>
+      ${stationList()}
+    </div>`;
   }
 
 
@@ -335,13 +398,12 @@
 
   function renderStampPanel(st, justLanded, quizDone) {
     const el = $("#stamp-panel");
-    const N = STATIONS.length;
     if (has(st.id)) {
       const n = collectedCount();
       const k = STATIONS.indexOf(st);
       const next = STATIONS.slice(k + 1).concat(STATIONS.slice(0, k)).find(s => !has(s.id));
       const more = next
-        ? `${n} of ${N} stamps. Next on the route: <b>${esc(next.title)}</b> in ${esc(buildingOf(next).code)} (${esc(buildingOf(next).address)}).`
+        ? `${esc(stampsText(n))} in your passport. Next on the route: <b>${esc(next.title)}</b> in ${esc(buildingOf(next).code)} (${esc(buildingOf(next).address)}).`
         : esc(SITE.completeText);
       el.innerHTML = `${stampSVG(st, fmtDate(stamps[st.id]), justLanded ? "land" : "")}
         <div class="txt"><p><b>${justLanded ? "Stamp collected." : "This stamp is in your passport."}</b></p><p>${more}</p>
@@ -484,18 +546,37 @@
   const VIEWS = ["passport", "station", "qr", "guide"];
   function show(name) { VIEWS.forEach(v => { $("#view-" + v).hidden = v !== name; }); }
 
+  /* The QR sign page and this guide are for organisers only, so visitors who
+     scan a code never see them. An organiser opens the address once with
+     ?organiser at the end; the browser remembers it. ?organiser=off forgets it.
+     This works the same on your own computer: index.html?organiser */
+  const ORG_KEY = "btf-organiser";
+  function isOrganiser() {
+    try {
+      const q = new URLSearchParams(location.search);
+      if (q.has("organiser")) {
+        if (q.get("organiser") === "off") localStorage.removeItem(ORG_KEY);
+        else localStorage.setItem(ORG_KEY, "1");
+      }
+    } catch (e) {}
+    try { return localStorage.getItem(ORG_KEY) === "1"; } catch (e) { return false; }
+  }
+
   function route() {
     if (cleanup) { try { cleanup(); } catch (e) {} cleanup = null; }
     let h = "";
     try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { h = location.hash.slice(1); }
+    const org = isOrganiser();
+    $(".foot-links").hidden = !org;
     updatePill();
     if (S[h]) { show("station"); renderStation(S[h]); window.scrollTo(0, 0); }
-    else if (h === "qr") { show("qr"); renderQR(); window.scrollTo(0, 0); }
-    else if (h === "guide") { show("guide"); renderGuide(); window.scrollTo(0, 0); }
+    else if (org && h === "qr") { show("qr"); renderQR(); window.scrollTo(0, 0); }
+    else if (org && h === "guide") { show("guide"); renderGuide(); window.scrollTo(0, 0); }
     else if (h === "map") { show("passport"); renderPassport(); const m = $("#map"); if (m) m.scrollIntoView(); }
     else {
       show("passport");
-      renderPassport(h && h !== "passport" ? `"${h}" is not a station of this trail (any more). Here is your passport.` : "");
+      const unknown = h && !["passport", "qr", "guide"].includes(h);
+      renderPassport(unknown ? `"${h}" is not a station of this trail (any more). Here is your passport.` : "");
       window.scrollTo(0, 0);
     }
   }

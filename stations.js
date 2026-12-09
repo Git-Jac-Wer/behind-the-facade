@@ -11,7 +11,7 @@
      likely broke a comma or a quote: open the browser console (F12)
      and it tells you the line number.
    - The full explanation with examples is on the page itself:
-     open  index.html#guide
+     open  index.html?organiser#guide (organisers only, see the guide)
    ===================================================================== */
 
 
@@ -26,7 +26,7 @@ const SITE = {
   place: "A campus trail · Im Neuenheimer Feld, Heidelberg",
 
   // One or two sentences under the title on the passport page.
-  intro: "Six exhibits in four buildings. Scan the QR code next to each one, find out what it shows, and collect its stamp in your passport.",
+  intro: "Exhibits in the physics buildings of Im Neuenheimer Feld. Scan the QR code next to each one, find out what it shows, and collect its stamp in your passport.",
 
   // The public address of the website once it is online, ending in "/".
   // Example: "https://our-group.github.io/behind-the-facade/"
@@ -38,30 +38,35 @@ const SITE = {
   passportName: "Research passport",
 
   // Shown when every stamp has been collected.
-  completeText: "Passport complete. You have looked behind all six facades.",
+  completeText: "Passport complete. You have looked behind every facade.",
 
   // Optional: a picture of the real floor plan, e.g. "images/floorplan.png".
-  // Leave empty to use the simple drawn map. Positions on the map are given
-  // in "map" below as x (0 = left, 100 = right) and y (0 = top, 70 = bottom).
+  // Leave empty to use the simple 3D model of the buildings. With a picture,
+  // the stations are dots on it: "map" below gives x (0 = left, 100 = right)
+  // and y (0 = top, 70 = bottom).
   floorplan: "",
 };
 
 
 /* ---------------------------------------------------------------------
    2. BUILDINGS
-   Each building groups one or more stations.
+   Each building groups one or more stations. The list runs from left to
+   right, as the buildings stand along the street (see the side view).
    id       short name used by the stations below (lowercase, no spaces)
-   code     short name printed on stamps and the map
+   code     short name printed on the model and the map
    address  street address on campus
    name     full name of the institute
-   map      where the building sits on the drawn map:
-            x, y = top-left corner, w = width, h = height
+   floors   number of storeys, which sets the height in the 3D model
+   map      footprint in the 3D model, on the same grid as the stations:
+            x, y = back left corner (x 0–100 along the street,
+            y 0–70 from the back towards the street),
+            w = width along the street, d = depth
    --------------------------------------------------------------------- */
 const BUILDINGS = [
-  { id: "imseam", code: "IMSEAM", address: "INF 225",  name: "Institute for Molecular Systems Engineering and Advanced Materials", map: { x: 6,  y: 8,  w: 38, h: 22 } },
-  { id: "einc",   code: "EINC",   address: "INF 225a", name: "European Institute for Neuromorphic Computing",                     map: { x: 56, y: 8,  w: 38, h: 22 } },
-  { id: "pi",     code: "PI",     address: "INF 226",  name: "Physikalisches Institut",                                           map: { x: 6,  y: 40, w: 38, h: 22 } },
-  { id: "kip",    code: "KIP",    address: "INF 227",  name: "Kirchhoff-Institut für Physik",                                     map: { x: 56, y: 40, w: 38, h: 22 } },
+  { id: "einc",   code: "EINC",   address: "INF 225a", name: "European Institute for Neuromorphic Computing",                     floors: 3, map: { x: 4,    y: 20, w: 13,   d: 26 } },
+  { id: "imseam", code: "IMSEAM", address: "INF 225",  name: "Institute for Molecular Systems Engineering and Advanced Materials", floors: 3, map: { x: 17.8, y: 20, w: 17.2, d: 26 } },
+  { id: "pi",     code: "PI",     address: "INF 226",  name: "Physikalisches Institut",                                           floors: 3, map: { x: 41,   y: 20, w: 23.2, d: 26 } },
+  { id: "kip",    code: "KIP",    address: "INF 227",  name: "Kirchhoff-Institut für Physik",                                     floors: 3, map: { x: 70.4, y: 20, w: 24.6, d: 26 } },
 ];
 
 
@@ -92,7 +97,11 @@ const BUILDINGS = [
              label  big word on the stamp (keep it short)
              image  optional: your own stamp picture, e.g.
                     "images/stamps/pendulum.png". Replaces the drawn stamp.
-   map       position of the station dot on the map (x 0–100, y 0–70)
+   map       position of the station's pin on the model (x 0–100 along the
+             street, y 0–70 from back to front). The pin stands on the
+             glass front of the building at that spot, so the closer y is
+             to the front edge of the building, the closer it is to the
+             hallway.
    --------------------------------------------------------------------- */
 const STATIONS = [
   {
@@ -113,7 +122,7 @@ const STATIONS = [
     ],
     widget: { type: "pendulumTimeline", pins: 48, latitude: 49.41 },
     stamp: { shape: "circle", ink: "#2447a6", icon: "pendulum", label: "Pendulum" },
-    map: { x: 66, y: 52 },
+    map: { x: 76, y: 36 },
   },
 
   {
@@ -133,7 +142,7 @@ const STATIONS = [
         text: "Physicists draw arrows like these for fields, and for the tiny magnets (spins) inside atoms. When the spins in a material line up, the material is a magnet. When heat jumbles them, the magnetism is gone.\n\n[To check: what the exhibit is meant to show. Ask at the KIP.]" },
     ],
     stamp: { shape: "hexagon", ink: "#1f7a55", icon: "field", label: "Arrows" },
-    map: { x: 84, y: 54 },
+    map: { x: 90, y: 43 },
   },
 
   {
@@ -159,7 +168,7 @@ const STATIONS = [
       explain: "About 10,000 tonnes, roughly as heavy as the Eiffel Tower. It is 26 m long, 16 m high and 16 m wide.",
     },
     stamp: { shape: "square", ink: "#b0262c", icon: "detector", label: "ALICE" },
-    map: { x: 16, y: 52 },
+    map: { x: 46, y: 40 },
   },
 
   {
@@ -179,7 +188,7 @@ const STATIONS = [
         text: "Put a substance into the flame and the prism splits its light into colours. Every chemical element glows in its own pattern of coloured lines. This way the two discovered new elements: caesium and rubidium.\n\nThe same idea is still used today. The DOAS telescope in this building sends light across Heidelberg and reads the gases in the air from the colours that are missing. Kirchhoff's bust stands next door, in the institute named after him." },
     ],
     stamp: { shape: "circle", ink: "#6a3e9e", icon: "prism", label: "Spectrum" },
-    map: { x: 34, y: 54 },
+    map: { x: 60, y: 42 },
   },
 
   {
@@ -202,7 +211,7 @@ const STATIONS = [
         text: "The fastest signals in your nerves travel at about 100 metres per second. Light is about three million times faster." },
     ],
     stamp: { shape: "ticket", ink: "#c0306f", icon: "neuron", label: "Neurons" },
-    map: { x: 75, y: 20 },
+    map: { x: 10, y: 39 },
   },
 
   {
@@ -221,6 +230,6 @@ const STATIONS = [
         text: "Researchers from Heidelberg and Karlsruhe (KIT) print much smaller things. A focused laser beam hardens a liquid only at its focus point, so they can draw structures finer than a thousandth of a millimetre, for example new materials and tiny optics.\n\n[To check: which building the exhibit is in, and the details of the research.]" },
     ],
     stamp: { shape: "hexagon", ink: "#b5561b", icon: "printer", label: "3D Print" },
-    map: { x: 25, y: 20 },
+    map: { x: 26, y: 39 },
   },
 ];
