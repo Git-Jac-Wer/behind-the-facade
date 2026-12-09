@@ -204,7 +204,8 @@
     <h2>Add-ons, once the basics work</h2>
     <p>Two kinds of interactivity are already built in, so you can try them on single stations:</p>
     <ul class="checks">
-      <li><b>Quiz</b>: add a <code>quiz</code> block to a station (see ALICE). The stamp unlocks once the visitor has answered.</li>
+      <li><b>Quiz</b>: add a <code>quiz</code> block to a station (see ALICE). The stamp unlocks once the visitor answers correctly. Use <code>type: "number"</code> for a counting question (see the pendulum), and <code>hints</code> for harder ones.</li>
+      <li><b>Printed stamp</b>: <code>reveal: "print"</code> (see the 3D printer): the stamp is printed on screen and collected with a tap.</li>
       <li><b>Widgets</b>: small interactive pieces in <code>widgets.js</code>. The pendulum station shows the example: a time bar that shows how many pins have fallen after a chosen number of hours. A new widget is one function in that file plus <code>widget: { type: "name" }</code> on the station.</li>
     </ul>
     <p>Ideas from the planning: draw a shape and watch it being 3D-printed, choose particles and see how the detector reacts, compare nerve signals with light and animals, move a "magnet" (your finger) over the arrow wall, and individual stamp artwork per station.</p>

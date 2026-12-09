@@ -85,10 +85,16 @@ const BUILDINGS = [
              src = file in the images folder, caption = text under it
    sections  the explanation, as blocks of heading + text.
              An empty line inside text ("\n\n") starts a new paragraph.
-   quiz      optional. If present, visitors answer it before they can
-             collect the stamp. answer = number of the correct option,
-             counting from 0. explain = shown after answering.
+   quiz      optional. Visitors must answer it correctly before they can
+             collect the stamp. Two kinds:
+             choice: options = list, answer = number of the correct option
+                     (counting from 0)
+             number: answer = the right number (type: "number")
+             both:   explain = shown when right; hints = optional list,
+                     visitors open them one by one
    widget    optional interactive add-on from widgets.js
+   reveal    optional: "print" = the stamp is printed on screen and then
+             tapped to collect, instead of a plain button
    stamp     how the stamp looks (see the guide page for a gallery):
              shape  "circle", "hexagon", "square" or "ticket"
              ink    colour of the stamp ink
@@ -121,6 +127,17 @@ const STATIONS = [
         text: "The pendulum keeps swinging in the same direction in space. It is the Earth, with the floor and the pins on it, that turns underneath.\n\nIn Heidelberg the swing seems to turn by about 11 degrees per hour, clockwise seen from above. Léon Foucault first showed this in Paris in 1851." },
     ],
     widget: { type: "pendulumTimeline", pins: 48, latitude: 49.41 },
+    // The number is checked against the real ring: the widget above uses 48.
+    quiz: {
+      type: "number",
+      question: "How many pins are on the ring? Count them on the real pendulum.",
+      answer: 48,
+      hints: [
+        "Start at one pin and count all the way round. Count in tens to keep track.",
+        "The pins are evenly spaced, so you can count one quarter and multiply by four.",
+      ],
+      explain: "The ring has 48 pins, evenly spaced around the circle.",
+    },
     stamp: { shape: "circle", ink: "#2447a6", icon: "pendulum", label: "Pendulum" },
     map: { x: 76, y: 36 },
   },
@@ -161,11 +178,16 @@ const STATIONS = [
       { heading: "What it is for",
         text: "At the collider, lead nuclei crash into each other. For a tiny moment they form a quark-gluon plasma, the hot 'primordial soup' that filled the universe a few microseconds after the Big Bang. ALICE tracks the thousands of particles that fly out of each collision.\n\nThe poster shows parts of the detector that were tested and assembled in Heidelberg." },
     ],
+    widget: { type: "collisionSim" },
     quiz: {
       question: "How heavy is the real ALICE detector?",
       options: ["About 10 tonnes", "About 1,000 tonnes", "About 10,000 tonnes", "About 100,000 tonnes"],
       answer: 2,
       explain: "About 10,000 tonnes, roughly as heavy as the Eiffel Tower. It is 26 m long, 16 m high and 16 m wide.",
+      hints: [
+        "A car weighs about 1.5 tonnes. Think how many cars the detector would weigh.",
+        "Compare it with a famous tower in Paris.",
+      ],
     },
     stamp: { shape: "square", ink: "#b0262c", icon: "detector", label: "ALICE" },
     map: { x: 46, y: 40 },
@@ -187,6 +209,7 @@ const STATIONS = [
       { heading: "Fingerprints of light",
         text: "Put a substance into the flame and the prism splits its light into colours. Every chemical element glows in its own pattern of coloured lines. This way the two discovered new elements: caesium and rubidium.\n\nThe same idea is still used today. The DOAS telescope in this building sends light across Heidelberg and reads the gases in the air from the colours that are missing. Kirchhoff's bust stands next door, in the institute named after him." },
     ],
+    widget: { type: "spectroscopeBuild" },
     stamp: { shape: "circle", ink: "#6a3e9e", icon: "prism", label: "Spectrum" },
     map: { x: 60, y: 42 },
   },
@@ -197,19 +220,18 @@ const STATIONS = [
     title: "A glowing piece of brain",
     teaser: "Model nerve cells that flash like the real ones signal.",
     draft: true,
-    photos: [
-      { src: "images/neurons-1.jpg", caption: "Branching nerve cells, printed in white." },
-      { src: "images/neurons-2.jpg", caption: "The lights change from moment to moment." },
-      { src: "images/neurons-3.jpg", caption: "Each flash stands for a signal." },
-    ],
+    photos: [],
     sections: [
       { heading: "What you see",
         text: "A clear cylinder full of white, branching shapes. Each one is a model of a nerve cell (a neuron), and small lights flash on and off between them." },
       { heading: "What is going on",
         text: "The flashes stand for the short electrical pulses, called spikes, that neurons use to talk to each other. At the EINC, researchers build computer chips that work with spikes too. Heidelberg's BrainScaleS chips run such networks about a thousand times faster than a real brain." },
+      { heading: "How many?",
+        text: "A human brain has about 86 billion neurons, and each one can connect to thousands of others.\n\nA modern computer chip has billions of transistors. A transistor is a tiny switch. A neuron is a living cell with its own electrical signals, and it works in a very different way." },
       { heading: "Did you know?",
         text: "The fastest signals in your nerves travel at about 100 metres per second. Light is about three million times faster." },
     ],
+    widget: { type: "neuronCube" },
     stamp: { shape: "ticket", ink: "#c0306f", icon: "neuron", label: "Neurons" },
     map: { x: 10, y: 39 },
   },
@@ -229,6 +251,7 @@ const STATIONS = [
       { heading: "The research",
         text: "Researchers from Heidelberg and Karlsruhe (KIT) print much smaller things. A focused laser beam hardens a liquid only at its focus point, so they can draw structures finer than a thousandth of a millimetre, for example new materials and tiny optics.\n\n[To check: which building the exhibit is in, and the details of the research.]" },
     ],
+    reveal: "print",
     stamp: { shape: "hexagon", ink: "#b5561b", icon: "printer", label: "3D Print" },
     map: { x: 26, y: 39 },
   },

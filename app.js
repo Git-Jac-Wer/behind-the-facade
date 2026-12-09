@@ -303,6 +303,64 @@
   /* ------------------------------------------------------------------
      6. STATION PAGE
      ------------------------------------------------------------------ */
+  /* Quiz: "choice" (options to pick from) or "number" (a count). Hints can be
+     opened at any time; the stamp unlocks only once the right answer is found. */
+  function quizHTML(q) {
+    const input = q.type === "number"
+      ? `<div class="num-row"><input type="number" inputmode="numeric" min="0" step="1" id="q-num" aria-label="Your answer"><button type="button" class="btn small primary" id="q-check">Check</button></div>`
+      : `<div class="opts">${q.options.map((o, i) => `<button type="button" class="opt" data-i="${i}">${esc(o)}</button>`).join("")}</div>`;
+    return `<section class="quiz" aria-labelledby="q-title">
+        <p class="eyebrow">Quick question</p>
+        <h2 id="q-title">${esc(q.question)}</h2>
+        ${input}
+        <p class="result" id="q-result" aria-live="polite" hidden></p>
+        <div class="hints" id="q-hints"></div>
+        ${(q.hints || []).length ? `<button type="button" class="btn small" id="q-hint">Show a hint</button>` : ""}
+      </section>`;
+  }
+
+  function setupQuiz(q, onDone) {
+    let finished = false, shown = 0;
+    const view = $("#view-station"), result = $("#q-result");
+    const say = (ok, text) => { result.hidden = false; result.innerHTML = `<b>${ok ? "Right." : "Not quite."}</b> ${esc(text)}`; };
+    const finish = () => { finished = true; onDone(); };
+
+    if (q.type === "number") {
+      const input = $("#q-num"), check = $("#q-check");
+      check.onclick = () => {
+        if (finished || input.value === "") return;
+        const v = Number(input.value);
+        if (v === q.answer) { input.disabled = true; check.disabled = true; say(true, q.explain || ""); finish(); }
+        else say(false, v < q.answer ? "The real number is higher. Try again." : "The real number is lower. Try again.");
+      };
+    } else {
+      view.querySelectorAll(".opt").forEach(btn => btn.onclick = () => {
+        if (finished || btn.disabled) return;
+        if (Number(btn.dataset.i) === q.answer) {
+          view.querySelectorAll(".opt").forEach(o => { o.disabled = true; if (Number(o.dataset.i) === q.answer) o.classList.add("right"); });
+          say(true, q.explain || "");
+          finish();
+        } else {
+          btn.disabled = true;
+          btn.classList.add("wrong");
+          say(false, "Try another answer, or open a hint.");
+        }
+      });
+    }
+
+    const hintBtn = $("#q-hint"), hintBox = $("#q-hints");
+    if (hintBtn) hintBtn.onclick = () => {
+      if (shown >= q.hints.length) return;
+      const p = document.createElement("p");
+      p.className = "hint-line";
+      p.textContent = `Hint: ${q.hints[shown]}`;
+      hintBox.appendChild(p);
+      shown++;
+      hintBtn.textContent = shown < q.hints.length ? `Another hint (${shown} of ${q.hints.length})` : "No more hints";
+      if (shown >= q.hints.length) hintBtn.disabled = true;
+    };
+  }
+
   let cleanup = null;   // stops a running widget when the page changes
 
   function renderStation(st) {
@@ -336,13 +394,7 @@
         ${(st.sections || []).map(sec => `<article>${sec.heading ? `<h2>${esc(sec.heading)}</h2>` : ""}${paras(sec.text)}</article>`).join("")}
       </div>
       ${st.widget ? `<section class="widget" id="widget"></section>` : ""}
-      ${st.quiz ? `
-        <section class="quiz" aria-labelledby="q-title">
-          <p class="eyebrow">Quick question</p>
-          <h2 id="q-title">${esc(st.quiz.question)}</h2>
-          <div class="opts">${st.quiz.options.map((o, i) => `<button type="button" class="opt" data-i="${i}">${esc(o)}</button>`).join("")}</div>
-          <p class="result" id="q-result" aria-live="polite" hidden></p>
-        </section>` : ""}
+      ${st.quiz ? quizHTML(st.quiz) : ""}
       <section class="stamp-panel" id="stamp-panel" aria-live="polite"></section>`;
 
     // Photo viewer: tap the photo for the next one, or pick one with the dots.
@@ -372,31 +424,15 @@
       else box.innerHTML = `<p class="warn">Widget "${esc(st.widget.type)}" is not defined in widgets.js.</p>`;
     }
 
-    // Quiz: any answer unlocks the stamp; the explanation follows.
-    if (st.quiz) {
-      const q = st.quiz;
-      view.querySelectorAll(".opt").forEach(btn => btn.onclick = () => {
-        if (quizDone) return;
-        quizDone = true;
-        const pick = Number(btn.dataset.i);
-        view.querySelectorAll(".opt").forEach(o => {
-          o.setAttribute("aria-disabled", "true");
-          const k = Number(o.dataset.i);
-          if (k === q.answer) o.classList.add("right");
-          else if (k === pick) o.classList.add("wrong");
-        });
-        const res = $("#q-result");
-        res.hidden = false;
-        res.innerHTML = `<b>${pick === q.answer ? "Right." : "Not quite."}</b> ${esc(q.explain || "")}`;
-        renderStampPanel(st, false, quizDone);
-      });
-    }
+    // Quiz: the stamp unlocks once the right answer is found.
+    if (st.quiz) setupQuiz(st.quiz, () => { quizDone = true; renderStampPanel(st, false, true); });
 
     renderStampPanel(st, false, quizDone);
   }
 
   function renderStampPanel(st, justLanded, quizDone) {
     const el = $("#stamp-panel");
+    const collectNow = () => { collect(st.id); updatePill(); renderStampPanel(st, true, quizDone); };
     if (has(st.id)) {
       const n = collectedCount();
       const k = STATIONS.indexOf(st);
@@ -407,13 +443,35 @@
       el.innerHTML = `${stampSVG(st, fmtDate(stamps[st.id]), justLanded ? "land" : "")}
         <div class="txt"><p><b>${justLanded ? "Stamp collected." : "This stamp is in your passport."}</b></p><p>${more}</p>
         <a class="btn small" href="#passport">Passport and map</a></div>`;
+    } else if (st.reveal === "print") {
+      // The stamp is printed layer by layer; then it is tapped to collect.
+      const locked = st.quiz && !quizDone;
+      el.innerHTML = `<div class="print-box"><div class="print-out" id="print-out">${stampSVG(st, fmtDate())}</div></div>
+        <div class="txt"><p><b>${locked ? "Printing comes after the question." : "Your stamp is printed here, layer by layer."}</b></p>
+        <p class="hint" id="print-hint">${locked ? "Answer the question above to unlock it." : "Start the printer. It takes a few seconds."}</p>
+        <button type="button" class="btn primary" id="print-go" ${locked ? "disabled" : ""}>Start printing</button>
+        <button type="button" class="btn primary" id="collect" hidden>Stamp my passport</button></div>`;
+      $("#print-go").onclick = () => {
+        const out = $("#print-out"), hint = $("#print-hint");
+        $("#print-go").hidden = true;
+        out.classList.add("printing");
+        hint.textContent = "Printing…";
+        setTimeout(() => {
+          if (!out.isConnected || has(st.id)) return;
+          out.classList.add("done");
+          out.onclick = collectNow;
+          hint.textContent = "Done. Tap the stamp or the button to collect it.";
+          $("#collect").hidden = false;
+        }, 3300);
+      };
+      $("#collect").onclick = collectNow;
     } else {
       const locked = st.quiz && !quizDone;
       el.innerHTML = `${emptySlot(st)}
         <div class="txt"><p><b>Your stamp for this station</b></p>
         <p class="hint">${locked ? "Answer the question above to unlock it." : "Finished reading? Collect it for your passport."}</p>
         <button type="button" class="btn primary" id="collect" ${locked ? "disabled" : ""}>Stamp my passport</button></div>`;
-      $("#collect").onclick = () => { collect(st.id); updatePill(); renderStampPanel(st, true, quizDone); };
+      $("#collect").onclick = collectNow;
     }
   }
 
