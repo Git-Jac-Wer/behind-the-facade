@@ -186,7 +186,8 @@ const WIDGETS = {
         <ellipse cx="${x - 22}" cy="${b}" rx="3.5" ry="7" fill="#e6e9ff" stroke="#3d4a50" stroke-width="1.4"/>
         <path d="M${x + 22.5} ${b - 9.5} L${x + 31} ${b} L${x + 22.5} ${b + 9.5}" fill="none" stroke="#2c383e" stroke-width="1.6" stroke-linejoin="round"/>
         <ellipse cx="${x + 20}" cy="${b}" rx="1.6" ry="3.4" fill="#2c383e"/>
-        <path d="M${x + 22.5} ${b - 9.5} Q${x + 21} ${b - 12} ${x + 21.5} ${b - 14.5} M${x + 24} ${b - 9.5} Q${x + 25} ${b - 12.5} ${x + 26} ${b - 15}" fill="none" stroke="#2c383e" stroke-width="1.3" stroke-linecap="round"/>`;
+        <path d="M${x + 22.5} ${b - 9.5} Q${x + 21} ${b - 12} ${x + 21.5} ${b - 14.5}" fill="none" stroke="#2c383e" stroke-width="1.3" stroke-linecap="round"/> fill="none" stroke="#2c383e" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M${x + 22.5} ${b - 9.5} A 3.5 9.5 0 0 0 ${x + 22.5} ${b + 9.5}" fill="none" stroke="#2c383e" stroke-width="1.4" stroke-linecap="round"/>`;
     }
     const icon = k => `<svg class="sp-icon" viewBox="0 -12 70 66" aria-hidden="true">${part(k, 35, B)}</svg>`;
 
