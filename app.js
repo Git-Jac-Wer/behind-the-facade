@@ -177,7 +177,6 @@
               <li class="slot">
                 ${stampSVG(S[id], fmtDate(stamps[id]))}
                 <span class="t">${esc(S[id].title)}</span>
-                <span class="s">Collected ${esc(fmtDate(stamps[id]).toLowerCase())}</span>
               </li>`).join("")}
           </ol>
           ${n === N && N > 0 ? `<p class="complete">${esc(SITE.completeText)}</p>` : ""}
