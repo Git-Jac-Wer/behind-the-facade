@@ -101,8 +101,8 @@ const WIDGETS = {
 
   /* -------------------------------------------------------------------
      ALICE: a video of a collision. The visitor can play and pause it,
-     move the time bar to any moment, or step a second forwards or back.
-     Settings: src (the video file), credit (shown under it).
+     or move the time bar to any moment.
+     Settings: src (the video file), credit (shown under it), creditLink (a link after the credit).
      ------------------------------------------------------------------- */
   collisionVideo(box, opt, st) {
     box.innerHTML = `
@@ -113,8 +113,6 @@ const WIDGETS = {
         <video id="cv" playsinline preload="metadata"></video>
         <div class="cs-bar">
           <button type="button" class="btn small" id="cv-play">Play</button>
-          <button type="button" class="btn small" id="cv-back" aria-label="One second back">−1 s</button>
-          <button type="button" class="btn small" id="cv-fwd" aria-label="One second forward">+1 s</button>
         </div>
         <input type="range" id="cv-t" min="0" max="1" step="0.05" value="0" aria-label="Time in the video">
         <p class="readout" id="cv-time" aria-live="off">0.0 s</p>
@@ -124,7 +122,14 @@ const WIDGETS = {
     const v = $("#cv"), bar = $("#cv-t"), btn = $("#cv-play"), time = $("#cv-time");
     v.src = opt.src;
     v.setAttribute("aria-label", "Video of a collision in the ALICE detector");
-    $("#cv-credit").textContent = opt.credit || "";
+    const credit = $("#cv-credit");
+    credit.textContent = opt.credit ? `${opt.credit} ` : "";
+    if (opt.creditLink) {
+      const link = document.createElement("a");
+      link.href = opt.creditLink; link.target = "_blank"; link.rel = "noopener";
+      link.textContent = opt.creditLink;
+      credit.appendChild(link);
+    }
     const fmt = s => `${(Math.round(s * 10) / 10).toFixed(1)} s`;
     const show = () => { time.textContent = v.duration ? `${fmt(v.currentTime)} of ${fmt(v.duration)}` : fmt(v.currentTime); };
     v.addEventListener("loadedmetadata", () => { bar.max = String(v.duration); show(); });
@@ -134,8 +139,6 @@ const WIDGETS = {
     v.addEventListener("ended", () => { btn.textContent = "Play again"; });
     btn.onclick = () => { if (v.paused) v.play().catch(() => {}); else v.pause(); };
     bar.addEventListener("input", () => { v.currentTime = Number(bar.value); show(); });
-    $("#cv-back").onclick = () => { v.currentTime = Math.max(0, v.currentTime - 1); };
-    $("#cv-fwd").onclick = () => { v.currentTime = Math.min(v.duration || Infinity, v.currentTime + 1); };
     show();
     return () => v.pause();
   },
@@ -177,12 +180,15 @@ const WIDGETS = {
       if (k === "flame") return `<path d="M${x - 8} ${b + 8} Q${x - 11} ${b - 12} ${x} ${b - 24} Q${x + 11} ${b - 12} ${x + 8} ${b + 8} Z" fill="${s.flame}"/><rect x="${x - 12}" y="${b + 8}" width="24" height="7" rx="2" fill="#5b6770"/>`;
       if (k === "slit") return `<rect x="${x - 3}" y="${b - 34}" width="6" height="30" fill="#2c383e"/><rect x="${x - 3}" y="${b + 4}" width="6" height="30" fill="#2c383e"/>`;
       if (k === "prism") return `<polygon points="${x - 16},${b + 14} ${x + 16},${b + 14} ${x},${b - 18}" fill="#dff3f7" fill-opacity=".75" stroke="#5a7a85" stroke-width="1.5" stroke-linejoin="round"/>`;
-      // telescope, as drawn: a tube, the lens at the front (where the light comes in), the eye at the back
-      return `<rect x="${x - 14}" y="${b - 9}" width="34" height="18" fill="#c9d6da" stroke="#3d4a50" stroke-width="1.5"/>
-        <ellipse cx="${x - 14}" cy="${b}" rx="4" ry="9" fill="#e6e9ff" stroke="#3d4a50" stroke-width="1.5"/>
-        <ellipse cx="${x + 20}" cy="${b}" rx="4" ry="9" fill="#c9d6da" stroke="#3d4a50" stroke-width="1.5"/>`;
+      // telescope: the eye from the sketch, turned to face the other way. The big lens (the pupil)
+      // is at the front, where the light comes in; the narrow end is at the back, where you look.
+      const ax = x + 20, lx = x - 21;
+      return `<path d="M${lx + 4} ${b - 24} Q${lx} ${b - 33} ${lx - 4} ${b - 37} M${lx + 8} ${b - 24} Q${lx + 5} ${b - 31} ${lx + 2} ${b - 35}" fill="none" stroke="#2c383e" stroke-width="1.6" stroke-linecap="round"/>
+        <polygon points="${ax},${b} ${lx + 2},${b - 24} ${lx + 2},${b + 24}" fill="#dfe8ec" fill-opacity=".6" stroke="#2c383e" stroke-width="1.6" stroke-linejoin="round"/>
+        <ellipse cx="${lx}" cy="${b}" rx="6.5" ry="17" fill="#2c383e"/>
+        <ellipse cx="${lx - 2.5}" cy="${b}" rx="2.2" ry="9" fill="#ffffff"/>`;
     }
-    const icon = k => `<svg class="sp-icon" viewBox="0 -8 70 60" aria-hidden="true">${part(k, 35, B)}</svg>`;
+    const icon = k => `<svg class="sp-icon" viewBox="0 -12 70 66" aria-hidden="true">${part(k, 35, B)}</svg>`;
 
     // What the light does, for the parts as they stand on the bench.
     function optics() {
@@ -199,7 +205,7 @@ const WIDGETS = {
       const beam = {
         smear: `<rect x="${x0}" y="${BEAM - 9}" width="${x1 - x0}" height="18" fill="url(#sp-rb)" opacity=".8"/>`,
         white: `<rect x="${x0}" y="${BEAM - 5}" width="${x1 - x0}" height="10" fill="#f4f7f9" opacity=".75"/>`,
-        sharp: `<line x1="${x0}" y1="${BEAM}" x2="${x1}" y2="${BEAM}" stroke="${SAMPLES[sample].line}" stroke-width="2.4"/><line x1="${x0}" y1="${BEAM}" x2="${x1}" y2="${BEAM}" stroke="#fff" stroke-width=".8" opacity=".8"/>`,
+        sharp: `<line x1="${x0}" y1="${BEAM}" x2="${x1 - 21}" y2="${BEAM}" stroke="${SAMPLES[sample].line}" stroke-width="2.4"/><line x1="${x0}" y1="${BEAM}" x2="${x1 - 21}" y2="${BEAM}" stroke="#fff" stroke-width=".8" opacity=".8"/>`,
       }[state.kind] || "";
       const pads = PADS.map((x, i) => {
         const k = slots[i];
@@ -459,7 +465,7 @@ const WIDGETS = {
       pulse = { edges: r.edges, chain: r.chain, cum, total: cum[cum.length - 1], t0: performance.now(), head: null };
       litCells.add(i);
       const others = r.chain.length - 1;
-      out.textContent = `Spike from cell ${i + 1}: it runs along the axons to ${others} other cell${others === 1 ? "" : "s"}. The path it took stays lit.`;
+      out.textContent = `Spike from cell ${i + 1}: it runs along the axons to ${others} other cell${others === 1 ? "" : "s"}.`;
       schedule();
     }
 

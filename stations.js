@@ -178,7 +178,7 @@ const STATIONS = [
       { heading: "What it is for",
         text: "At the collider, lead nuclei crash into each other. For a tiny moment they form a quark-gluon plasma, the hot 'primordial soup' that filled the universe a few microseconds after the Big Bang. ALICE tracks the thousands of particles that fly out of each collision.\n\nThe poster shows parts of the detector that were tested and assembled in Heidelberg." },
     ],
-    widget: { type: "collisionVideo", src: "videos/alice-collision.mp4", credit: "Video: CERN" },
+    widget: { type: "collisionVideo", src: "videos/alice-collision.mp4", credit: "Video: CERN", creditLink: "https://videos.cern.ch/record/2298975" },
     quiz: {
       question: "How heavy is the real ALICE detector?",
       options: ["About 10 tonnes", "About 1,000 tonnes", "About 10,000 tonnes", "About 100,000 tonnes"],
