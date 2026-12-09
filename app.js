@@ -303,34 +303,52 @@
   /* ------------------------------------------------------------------
      6. STATION PAGE
      ------------------------------------------------------------------ */
-  /* The 3D printer (see renderStampPanel): the nozzle sweeps quickly from left
-     to right and back, rises slowly, and the stamp appears behind it layer by
-     layer. Everything below the nozzle is printed; the row under it is
-     printed as far as the nozzle has gone. */
+  /* The 3D printer (see renderStampPanel). The nozzle starts parked in the top
+     left corner, moves to the bottom left, and prints for three seconds: it
+     sweeps quickly from left to right and back and rises slowly, and the stamp
+     appears behind it layer by layer. Then it returns to the top left corner. */
   function printLayers(onDone) {
-    const X0 = 60, X1 = 180, TOP = 84, BOTTOM = 204, LAYERS = 14, MS = 5000;
+    const X0 = 60, X1 = 180, TOP = 84, BOTTOM = 204, LAYERS = 14;
+    const PARK = { x: X0, y: TOP - 10 };
+    const T_TRAVEL = 400, T_PRINT = 3000, T_RETURN = 500;
     const band = (BOTTOM - TOP) / LAYERS;
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const q = id => document.getElementById(id);
     const set = (id, attrs) => { const el = q(id); if (el) for (const k in attrs) el.setAttribute(k, String(attrs[k])); };
-    const t0 = performance.now();
-    const frame = now => {
-      if (!q("pr-head")) return;                       // the visitor has left the page
-      const t = reduce ? 1 : Math.min(1, (now - t0) / MS);
-      const sweep = t * LAYERS, k = Math.min(LAYERS - 1, Math.floor(sweep)), u = Math.min(1, sweep - k);
-      const right = k % 2 === 0;
-      const x = right ? X0 + (X1 - X0) * u : X1 - (X1 - X0) * u;
-      const y = BOTTOM - (BOTTOM - TOP) * t;           // rises slowly and steadily
-      set("pr-full", { y: y + band, height: 300 });
-      set("pr-band", { x: right ? X0 : x, y, width: right ? x - X0 : X1 - x, height: band });
+    const place = (x, y) => {
       set("pr-carriage", { x: x - 9 });
       set("pr-shaft", { x1: x, x2: x, y2: y - 16 });
       set("pr-nozzle", { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` });
-      if (t < 1) { requestAnimationFrame(frame); return; }
-      set("pr-full", { y: 0, height: 300 });           // all printed
-      set("pr-band", { width: 0, height: 0 });
-      q("pr-head").setAttribute("display", "none");
-      onDone();
+    };
+    const smooth = k => k * k * (3 - 2 * k);
+    const t0 = performance.now();
+    const frame = now => {
+      if (!q("pr-head")) return;                       // the visitor has left the page
+      const e = now - t0;
+      if (e < T_TRAVEL) {                              // travel to the start of the print
+        place(PARK.x, PARK.y + (BOTTOM - PARK.y) * smooth(e / T_TRAVEL));
+        set("pr-full", { y: BOTTOM + band, height: 300 });
+        set("pr-band", { width: 0, height: 0 });
+      } else if (e < T_TRAVEL + T_PRINT) {             // the print itself
+        const p = (e - T_TRAVEL) / T_PRINT;
+        const sweep = p * LAYERS, k = Math.min(LAYERS - 1, Math.floor(sweep)), u = Math.min(1, sweep - k);
+        const right = k % 2 === 0;
+        const x = right ? X0 + (X1 - X0) * u : X1 - (X1 - X0) * u;
+        const y = BOTTOM - (BOTTOM - TOP) * p;         // rises slowly and steadily
+        set("pr-full", { y: y + band, height: 300 });  // everything below the nozzle is printed
+        set("pr-band", { x: right ? X0 : x, y, width: right ? x - X0 : X1 - x, height: band });
+        place(x, y);
+      } else if (e < T_TRAVEL + T_PRINT + T_RETURN) {  // back to the top left corner
+        const k = smooth((e - T_TRAVEL - T_PRINT) / T_RETURN);
+        set("pr-full", { y: 0, height: 300 });         // all printed
+        set("pr-band", { width: 0, height: 0 });
+        place(X0 + (PARK.x - X0) * k, TOP + (PARK.y - TOP) * k);
+      } else {
+        set("pr-full", { y: 0, height: 300 });
+        place(PARK.x, PARK.y);
+        onDone();
+        return;
+      }
+      requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
   }
@@ -494,8 +512,8 @@
             <g clip-path="url(#pr-clip)">${stampSVG(st, fmtDate(), "printed").replace('<svg class="', '<svg x="60" y="84" width="120" height="120" class="')}</g>
             <g id="pr-head">
               <rect id="pr-carriage" x="51" y="18" width="18" height="16" rx="4" fill="#6f8f94" stroke="#3d4a50" stroke-width="1.5"/>
-              <line id="pr-shaft" x1="60" y1="34" x2="60" y2="68" stroke="#3d4a50" stroke-width="5" stroke-linecap="round"/>
-              <g id="pr-nozzle" transform="translate(60 84)"><rect x="-6" y="-16" width="12" height="8" rx="2" fill="#3d4a50"/><path d="M-4 -8H4L0 0Z" fill="#2b3439"/></g>
+              <line id="pr-shaft" x1="60" y1="34" x2="60" y2="58" stroke="#3d4a50" stroke-width="5" stroke-linecap="round"/>
+              <g id="pr-nozzle" transform="translate(60 74)"><rect x="-6" y="-16" width="12" height="8" rx="2" fill="#3d4a50"/><path d="M-4 -8H4L0 0Z" fill="#2b3439"/></g>
             </g>
           </svg>
         </div>

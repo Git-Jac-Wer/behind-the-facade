@@ -100,120 +100,54 @@ const WIDGETS = {
   },
 
   /* -------------------------------------------------------------------
-     ALICE: a schematic end view of the detector, with the collision in
-     the middle. The visitor picks what collides and moves a time bar (or
-     presses play). The particles fly out and leave hits in the layers.
-     An illustration only: the numbers and phases are simplified.
+     ALICE: a video of a collision. The visitor can play and pause it,
+     move the time bar to any moment, or step a second forwards or back.
+     Settings: src (the video file), credit (shown under it).
      ------------------------------------------------------------------- */
-  collisionSim(box, opt, st) {
-    const ink = (st.stamp && st.stamp.ink) || "#2447a6";
-    const SYS = {
-      pp:   { name: "Proton + proton", tracks: 6,  plasma: false },
-      pPb:  { name: "Proton + lead",   tracks: 18, plasma: false },
-      PbPb: { name: "Lead + lead",     tracks: 60, plasma: true },
-    };
-    const LAYERS = [
-      { r: 22, colour: "#9bd3ff", name: "silicon tracker" },
-      { r: 38, colour: "#b8e6a0", name: "gas tracker (TPC)" },
-      { r: 54, colour: "#ffd27a", name: "time-of-flight" },
-      { r: 70, colour: "#c9a0ff", name: "magnet" },
-    ];
-    const SPAN_MS = 8000;
+  collisionVideo(box, opt, st) {
     box.innerHTML = `
-      <p class="eyebrow">Try it</p>
-      <h2>Simulate a collision</h2>
-      <p>Choose what collides, then move the time bar or press play. The coloured dots are hits in the layers of the detector, as the particles pass through.</p>
+      <p class="eyebrow">Watch it</p>
+      <h2>A collision in the detector</h2>
+      <p>Press play, or move the time bar to any moment of the collision.</p>
       <div class="wgt">
-        <div class="seg" role="group" aria-label="What collides">
-          ${Object.keys(SYS).map(k => `<button type="button" class="seg-btn" data-sys="${k}" aria-pressed="${k === "PbPb"}">${SYS[k].name}</button>`).join("")}
-        </div>
-        <svg viewBox="-88 -88 176 176" role="img" aria-label="Schematic end view of the detector, with particle tracks and hits">
-          <defs><radialGradient id="cs-glow"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".5" stop-color="#f08a3c"/><stop offset="1" stop-color="#b8502b" stop-opacity="0"/></radialGradient></defs>
-          ${LAYERS.map(L => `<circle r="${L.r}" fill="${L.colour}" fill-opacity=".07" stroke="${L.colour}" stroke-opacity=".75" stroke-width="${L.r === 70 ? 3 : 1.4}"/>`).join("")}
-          <g id="cs-plasma"></g>
-          <g id="cs-tracks" fill="none" stroke="${ink}" stroke-width="1" stroke-linecap="round"></g>
-          <g id="cs-hits"></g>
-          <circle r="1.8" fill="#1b2230"/>
-        </svg>
-        <ol class="legend">
-          ${LAYERS.map(L => `<li><i style="background:${L.colour}"></i>${L.name}</li>`).join("")}
-        </ol>
+        <video id="cv" playsinline preload="metadata"></video>
         <div class="cs-bar">
-          <button type="button" class="btn small" id="cs-play">Play</button>
-          <input type="range" id="cs-t" min="0" max="100" value="0" aria-label="Time after the collision">
+          <button type="button" class="btn small" id="cv-play">Play</button>
+          <button type="button" class="btn small" id="cv-back" aria-label="One second back">−1 s</button>
+          <button type="button" class="btn small" id="cv-fwd" aria-label="One second forward">+1 s</button>
         </div>
-        <p class="readout" id="cs-out" aria-live="polite"></p>
-        <p class="hint-line">A schematic, not to scale. Looking along the beam pipe, the two beams come straight towards you.</p>
-        <p class="hint-line"><a href="https://videos.cern.ch/record/2298975" target="_blank" rel="noopener">Watch more on CERN's video site</a></p>
+        <input type="range" id="cv-t" min="0" max="1" step="0.05" value="0" aria-label="Time in the video">
+        <p class="readout" id="cv-time" aria-live="off">0.0 s</p>
+        <p class="hint-line" id="cv-credit"></p>
       </div>`;
-
     const $ = sel => box.querySelector(sel);
-    const slider = $("#cs-t"), out = $("#cs-out"), playBtn = $("#cs-play");
-    const seeded = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const cache = {};
-    const tracksOf = k => cache[k] || (cache[k] = (() => {
-      const r = seeded(101 + k.length * 37 + SYS[k].tracks);
-      return Array.from({ length: SYS[k].tracks }, () => ({ a: r() * 2 * Math.PI, f: 0.6 + 0.4 * r() }));
-    })());
-    let sys = "PbPb", t = 0, raf = 0;
-
-    function draw() {
-      const S = SYS[sys], p = t / 100;
-      const grow = Math.min(1, Math.max(0, (p - 0.04) / 0.5));
-      const q = (p - 0.05) / 0.65, live = S.plasma && q > 0 && q < 1, bump = live ? Math.sin(Math.PI * q) : 0;
-      $("#cs-plasma").innerHTML = live
-        ? `<circle r="${(5 + 14 * bump).toFixed(1)}" fill="url(#cs-glow)" opacity="${(0.4 + 0.6 * bump).toFixed(2)}"/>` : "";
-      let tracks = "", hits = "";
-      for (const { a, f } of tracksOf(sys)) {
-        const L = 84 * grow * f;
-        if (L <= 0) continue;
-        tracks += `<line x1="0" y1="0" x2="${(L * Math.cos(a)).toFixed(1)}" y2="${(L * Math.sin(a)).toFixed(1)}"/>`;
-        for (const layer of LAYERS) {
-          if (L >= layer.r) hits += `<circle cx="${(layer.r * Math.cos(a)).toFixed(1)}" cy="${(layer.r * Math.sin(a)).toFixed(1)}" r="2.2" fill="${layer.colour}"/>`;
-        }
-      }
-      $("#cs-tracks").innerHTML = tracks;
-      $("#cs-hits").innerHTML = hits;
-      const text = p === 0 ? "The two nuclei are about to meet."
-        : live ? "For a moment the matter is so hot and dense that quarks and gluons are set free: a quark–gluon plasma."
-        : p < 0.5 ? "The collision makes particles that fly out in all directions."
-        : "The particles spread out, and the detector records where each one passes.";
-      out.textContent = `${S.name}. ${text}`;
-      slider.value = String(t);
-    }
-
-    function play() {
-      cancelAnimationFrame(raf);
-      if (t >= 100) t = 0;
-      const start = performance.now() - (t / 100) * SPAN_MS;
-      const step = now => {
-        t = Math.min(100, (now - start) / SPAN_MS * 100);
-        draw();
-        if (t < 100) raf = requestAnimationFrame(step);
-      };
-      raf = requestAnimationFrame(step);
-    }
-
-    box.querySelectorAll(".seg-btn").forEach(b => b.onclick = () => {
-      sys = b.dataset.sys;
-      box.querySelectorAll(".seg-btn").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
-      cancelAnimationFrame(raf);
-      draw();
-    });
-    slider.oninput = () => { cancelAnimationFrame(raf); t = Number(slider.value); draw(); };
-    playBtn.onclick = play;
-    draw();
-    return () => cancelAnimationFrame(raf);
+    const v = $("#cv"), bar = $("#cv-t"), btn = $("#cv-play"), time = $("#cv-time");
+    v.src = opt.src;
+    v.setAttribute("aria-label", "Video of a collision in the ALICE detector");
+    $("#cv-credit").textContent = opt.credit || "";
+    const fmt = s => `${(Math.round(s * 10) / 10).toFixed(1)} s`;
+    const show = () => { time.textContent = v.duration ? `${fmt(v.currentTime)} of ${fmt(v.duration)}` : fmt(v.currentTime); };
+    v.addEventListener("loadedmetadata", () => { bar.max = String(v.duration); show(); });
+    v.addEventListener("timeupdate", () => { bar.value = String(v.currentTime); show(); });
+    v.addEventListener("play", () => { btn.textContent = "Pause"; });
+    v.addEventListener("pause", () => { btn.textContent = "Play"; });
+    v.addEventListener("ended", () => { btn.textContent = "Play again"; });
+    btn.onclick = () => { if (v.paused) v.play().catch(() => {}); else v.pause(); };
+    bar.addEventListener("input", () => { v.currentTime = Number(bar.value); show(); });
+    $("#cv-back").onclick = () => { v.currentTime = Math.max(0, v.currentTime - 1); };
+    $("#cv-fwd").onclick = () => { v.currentTime = Math.min(v.duration || Infinity, v.currentTime + 1); };
+    show();
+    return () => v.pause();
   },
 
   /* -------------------------------------------------------------------
      Kirchhoff and Bunsen's spectroscope, built from drawn parts on an
-     optical bench. The visitor places the parts on the bench; their order
-     decides what the eyepiece shows.
+     optical bench. The parts are always shown in the tray. The visitor
+     places them on the bench; their order decides what the eyepiece shows.
      ------------------------------------------------------------------- */
   spectroscopeBuild(box, opt, st) {
     const PADS = [56, 124, 192, 260], BEAM = 96;          // places on the bench, and the height of the light
-    const NAME = { flame: "Flame with a salt sample", slit: "Narrow slit", prism: "Glass prism", telescope: "Telescope" };
+    const NAME = { flame: "Flame", slit: "Slit", prism: "Prism", telescope: "Telescope" };
     const TRAY = ["telescope", "prism", "slit", "flame"];  // not in light order, on purpose
     const SAMPLES = {
       sodium:  { name: "Sodium (table salt)", nm: [589.0, 589.6], line: "#ffd23f", flame: "#ffb000" },
@@ -235,14 +169,20 @@ const WIDGETS = {
         <p class="readout" id="sp-out" aria-live="polite"></p>
       </div>`;
     const $ = sel => box.querySelector(sel);
+    const B = 27;   // beam height inside the small part drawings
 
-    function part(k, x) {
+    // one part, drawn with its light axis at height b, centred on x
+    function part(k, x, b) {
       const s = SAMPLES[sample];
-      if (k === "flame") return `<path d="M${x - 8} ${BEAM + 8} Q${x - 11} ${BEAM - 12} ${x} ${BEAM - 24} Q${x + 11} ${BEAM - 12} ${x + 8} ${BEAM + 8} Z" fill="${s.flame}"/><rect x="${x - 12}" y="${BEAM + 8}" width="24" height="7" rx="2" fill="#5b6770"/>`;
-      if (k === "slit") return `<rect x="${x - 3}" y="${BEAM - 34}" width="6" height="30" fill="#2c383e"/><rect x="${x - 3}" y="${BEAM + 4}" width="6" height="30" fill="#2c383e"/>`;
-      if (k === "prism") return `<polygon points="${x - 14},${BEAM - 16} ${x - 14},${BEAM + 16} ${x + 16},${BEAM}" fill="#dff3f7" fill-opacity=".75" stroke="#5a7a85" stroke-width="1.5" stroke-linejoin="round"/>`;
-      return `<rect x="${x - 16}" y="${BEAM - 9}" width="36" height="18" rx="8" fill="#6d7f86"/><rect x="${x + 20}" y="${BEAM - 13}" width="8" height="26" rx="3" fill="#2c383e"/>`;
+      if (k === "flame") return `<path d="M${x - 8} ${b + 8} Q${x - 11} ${b - 12} ${x} ${b - 24} Q${x + 11} ${b - 12} ${x + 8} ${b + 8} Z" fill="${s.flame}"/><rect x="${x - 12}" y="${b + 8}" width="24" height="7" rx="2" fill="#5b6770"/>`;
+      if (k === "slit") return `<rect x="${x - 3}" y="${b - 34}" width="6" height="30" fill="#2c383e"/><rect x="${x - 3}" y="${b + 4}" width="6" height="30" fill="#2c383e"/>`;
+      if (k === "prism") return `<polygon points="${x - 16},${b + 14} ${x + 16},${b + 14} ${x},${b - 18}" fill="#dff3f7" fill-opacity=".75" stroke="#5a7a85" stroke-width="1.5" stroke-linejoin="round"/>`;
+      // telescope, as drawn: a tube, the lens at the front (where the light comes in), the eye at the back
+      return `<rect x="${x - 14}" y="${b - 9}" width="34" height="18" fill="#c9d6da" stroke="#3d4a50" stroke-width="1.5"/>
+        <ellipse cx="${x - 14}" cy="${b}" rx="4" ry="9" fill="#e6e9ff" stroke="#3d4a50" stroke-width="1.5"/>
+        <ellipse cx="${x + 20}" cy="${b}" rx="4" ry="9" fill="#c9d6da" stroke="#3d4a50" stroke-width="1.5"/>`;
     }
+    const icon = k => `<svg class="sp-icon" viewBox="0 -8 70 60" aria-hidden="true">${part(k, 35, B)}</svg>`;
 
     // What the light does, for the parts as they stand on the bench.
     function optics() {
@@ -265,7 +205,7 @@ const WIDGETS = {
         const k = slots[i];
         return `<g data-pad="${i}" style="cursor:pointer">
           ${k ? "" : `<rect x="${x - 22}" y="${BEAM - 44}" width="44" height="96" rx="8" fill="rgba(127,134,140,.08)" stroke="${selected ? "#2447a6" : "#9aa196"}" stroke-width="1.2" stroke-dasharray="4 3"/>`}
-          ${k ? part(k, x) : ""}
+          ${k ? part(k, x, BEAM) : ""}
           <rect x="${x - 22}" y="${BEAM - 44}" width="44" height="96" fill="transparent"/>
           <text x="${x}" y="${BEAM + 64}" text-anchor="middle" font-size="9" fill="#586274" font-family="monospace">${i + 1}</text>
         </g>`;
@@ -276,9 +216,8 @@ const WIDGETS = {
         <rect x="20" y="${BEAM + 46}" width="280" height="6" rx="2" fill="#9aa196"/>
         ${beam}${pads}`;
 
-      $("#sp-tray").innerHTML = TRAY.filter(k => !slots.includes(k))
-        .map(k => `<button type="button" class="sp-part" data-k="${k}" aria-pressed="${selected === k}">${NAME[k]}</button>`).join("")
-        || `<span class="hint-line">All parts are on the bench.</span>`;
+      // the tray always shows all four parts; the ones on the bench are faded
+      $("#sp-tray").innerHTML = TRAY.map(k => `<button type="button" class="sp-part${slots.includes(k) ? " on" : ""}" data-k="${k}" aria-pressed="${selected === k}">${icon(k)}<span>${NAME[k]}</span></button>`).join("");
 
       const eyeLines = state.kind === "sharp"
         ? SAMPLES[sample].nm.map(nm => `<rect x="${(nm - 401).toFixed(1)}" y="4" width="2.4" height="28" fill="${SAMPLES[sample].line}"/>`).join("")
@@ -308,14 +247,14 @@ const WIDGETS = {
   },
 
   /* -------------------------------------------------------------------
-     A network of nerve cells in a cube, drawn in 3D on a canvas. Each cell
-     has a cell body, a branching tree of dendrites, and an axon that runs
-     to a nearby cell. Tap a cell body to send a spike: it runs down the
-     axons from cell to cell, and the path it takes stays lit.
-     Illustration only: the cells are made up.
+     A network of nerve cells in a cube, drawn in 3D on a canvas. Drag to
+     turn the cube and move it up and down; pinch, scroll or use the sliders
+     to zoom. Tap a cell body to send a spike: it runs along the axons from
+     cell to cell, and the path it takes stays lit (in a colour that
+     slowly shifts from pink to orange). Illustration only: the cells are
+     made up.
      ------------------------------------------------------------------- */
   neuronCube(box, opt, st) {
-    const LIT = "#7fe3ff";
     let seed = 4242;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -324,6 +263,8 @@ const WIDGETS = {
     const len = a => Math.hypot(a[0], a[1], a[2]);
     const unit = a => mul(a, 1 / (len(a) || 1));
     const inside = a => a.map(v => Math.max(-0.95, Math.min(0.95, v)));
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const ZOOM_MIN = 0.6, ZOOM_MAX = 1.6;
 
     // the 12 edges of the cube
     const corner = i => [(i & 1) ? 1 : -1, (i & 2) ? 1 : -1, (i & 4) ? 1 : -1];
@@ -332,15 +273,15 @@ const WIDGETS = {
       if ([0, 1, 2].filter(k => ((i >> k) & 1) !== ((j >> k) & 1)).length === 1) CUBE.push([corner(i), corner(j)]);
     }
 
-    // the network
+    // the network: 44 cells, each with a branching tree of dendrites and an axon to a nearby cell
     const edges = [];
     const newEdge = (a, b, w, axon) => { const e = { a, b, w, id: edges.length, axon }; edges.push(e); return e; };
-    const cells = Array.from({ length: 30 }, () => ({
+    const cells = Array.from({ length: 44 }, () => ({
       soma: [-0.75 + 1.5 * rnd(), -0.75 + 1.5 * rnd(), -0.75 + 1.5 * rnd()], leaves: [], axon: [], target: -1,
     }));
     const grow = (p, d, depth, w, leaves, trail) => {
       if (depth === 0) { leaves.push(trail); return; }
-      const kids = rnd() < 0.5 ? 2 : 3;
+      const kids = rnd() < 0.6 ? 3 : 2;
       for (let k = 0; k < kids; k++) {
         const dd = unit([d[0] + (rnd() - 0.5) * 1.8, d[1] + (rnd() - 0.5) * 1.8, d[2] + (rnd() - 0.5) * 1.8]);
         const q = inside(add(p, mul(dd, 0.11 + 0.1 * rnd())));
@@ -348,7 +289,7 @@ const WIDGETS = {
         grow(q, dd, depth - 1, w * 0.7, leaves, [...trail, e]);
       }
     };
-    cells.forEach(c => grow(c.soma, unit([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]), 4, 2.2, c.leaves, []));
+    cells.forEach(c => grow(c.soma, unit([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]), 4, 2.0, c.leaves, []));
     cells.forEach((c, i) => {
       const near = cells.map((m, j) => ({ j, d: len(add(c.soma, mul(m.soma, -1))) }))
         .filter(o => o.j !== i).sort((x, y) => x.d - y.d).slice(0, 4);
@@ -360,6 +301,14 @@ const WIDGETS = {
       for (let k = 0; k < pts.length - 1; k++) c.axon.push(newEdge(pts[k], pts[k + 1], 1.1, true));
       c.target = j;
     });
+    // edges with the same thickness are drawn together, which keeps drawing fast
+    const buckets = new Map();
+    for (const e of edges) {
+      const key = e.w.toFixed(2);
+      if (!buckets.has(key)) buckets.set(key, { w: e.w, list: [] });
+      buckets.get(key).list.push(e);
+    }
+    const BUCKETS = [...buckets.values()];
 
     // a spike runs down the axons to up to three more cells, then into the last cell's dendrites
     function route(i) {
@@ -379,24 +328,30 @@ const WIDGETS = {
     box.innerHTML = `
       <p class="eyebrow">Try it</p>
       <h2>Send a spike through the cube</h2>
-      <p>Tap the glowing body of a nerve cell to send a spike, a light pulse. It runs along the axons from cell to cell, and the path it takes stays lit. Turn the cube to look at it from another side.</p>
+      <p>Tap the body of a nerve cell to send a spike. It runs along the axons from cell to cell, and the path it takes stays lit. Drag to turn the cube and move it up and down. Pinch, scroll or use the zoom slider to zoom in.</p>
       <div class="wgt">
         <canvas role="img" aria-label="A cube with a network of nerve cells. Tap a cell body to send a spike."></canvas>
-        <label class="label" for="nc-turn">Turn the cube</label>
-        <input type="range" id="nc-turn" min="0" max="360" value="35">
+        <div class="nc-controls">
+          <label class="label" for="nc-turn">Turn</label><input type="range" id="nc-turn" min="0" max="360" value="34">
+          <label class="label" for="nc-tilt">Up and down</label><input type="range" id="nc-tilt" min="-80" max="80" value="14">
+          <label class="label" for="nc-zoom">Zoom</label><input type="range" id="nc-zoom" min="60" max="160" value="100">
+        </div>
         <p class="readout" id="nc-out" aria-live="polite">Tap a cell body to start.</p>
         <div><button type="button" class="btn small" id="nc-clear">Clear the lit paths</button></div>
       </div>`;
     const $ = sel => box.querySelector(sel);
     const canvas = $("canvas"), g = canvas.getContext("2d"), out = $("#nc-out");
     const litEdges = new Set(), litCells = new Set();
-    let W = 300, H = 270, turn = 0.6, pulse = null, raf = 0;
+    let W = 300, H = 270, turn = 0.6, tilt = 0.25, zoom = 1, pulse = null, raf = 0;
 
-    // the picture is drawn at the width of the box; 1 px = 1 css pixel
+    // turn around the up-down axis, tilt towards or away from you, then draw in perspective
     const proj = a => {
       const c = Math.cos(turn), s = Math.sin(turn);
-      const x = a[0] * c + a[2] * s, z = -a[0] * s + a[2] * c;
-      return [W / 2 + (x - z) * 0.866 * W * 0.22, H / 2 + ((x + z) * 0.5 - a[1]) * W * 0.22];
+      const x1 = a[0] * c + a[2] * s, z1 = -a[0] * s + a[2] * c;
+      const ct = Math.cos(tilt), sn = Math.sin(tilt);
+      const y2 = a[1] * ct - z1 * sn, z2 = a[1] * sn + z1 * ct;
+      const k = W * 0.2 * zoom / (1 + z2 * 0.12);
+      return [W / 2 + x1 * k, H / 2 - y2 * k];
     };
     function resize() {
       W = Math.min(canvas.parentElement.clientWidth, 360) || 300;
@@ -408,92 +363,167 @@ const WIDGETS = {
       canvas.style.height = H + "px";
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
+    const sync = () => {
+      $("#nc-turn").value = String(Math.round(((turn * 180 / Math.PI) % 360 + 360) % 360));
+      $("#nc-tilt").value = String(Math.round(tilt * 180 / Math.PI));
+      $("#nc-zoom").value = String(Math.round(zoom * 100));
+    };
 
     function render() {
-      const sc = W / 360;
+      const sc = W / 360, hue = (350 + 30 * Math.sin(performance.now() / 1800)) % 360;   // pink (320) to orange (20)
+      const lit = `hsl(${hue.toFixed(0)} 100% 60%)`, core = `hsl(${hue.toFixed(0)} 100% 80%)`;
       g.fillStyle = "#07090d";
       g.fillRect(0, 0, W, H);
       g.lineCap = "round";
+      g.lineJoin = "round";
       g.strokeStyle = "rgba(150,160,175,.35)";
       g.lineWidth = 1;
       g.beginPath();
       for (const [a, b] of CUBE) { const p = proj(a), q = proj(b); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); }
       g.stroke();
-      g.strokeStyle = "rgba(175,183,195,.5)";
-      for (const e of edges) {
-        if (litEdges.has(e.id)) continue;
-        const p = proj(e.a), q = proj(e.b);
-        g.lineWidth = Math.max(0.4, e.w * sc);
-        g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke();
+      g.strokeStyle = "rgba(185,191,202,.45)";
+      for (const bk of BUCKETS) {
+        g.lineWidth = Math.max(0.3, bk.w * sc * zoom * 0.7);
+        g.beginPath();
+        for (const e of bk.list) {
+          if (litEdges.has(e.id)) continue;
+          const p = proj(e.a), q = proj(e.b);
+          g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]);
+        }
+        g.stroke();
       }
-      g.shadowColor = LIT; g.strokeStyle = LIT; g.shadowBlur = 8 * sc;
-      for (const e of edges) {
-        if (!litEdges.has(e.id)) continue;
-        const p = proj(e.a), q = proj(e.b);
-        g.lineWidth = Math.max(0.8, e.w * sc * 1.6);
-        g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke();
+      if (litEdges.size) {
+        // lit paths: a soft glow, then a brighter core
+        for (const pass of [0, 1]) {
+          g.strokeStyle = pass === 0 ? lit : core;
+          g.globalAlpha = pass === 0 ? 0.3 : 1;
+          for (const bk of BUCKETS) {
+            g.lineWidth = Math.max(0.6, bk.w * sc * zoom * 0.7 * (pass === 0 ? 4.5 : 1.6));
+            g.beginPath();
+            for (const e of bk.list) {
+              if (!litEdges.has(e.id)) continue;
+              const p = proj(e.a), q = proj(e.b);
+              g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]);
+            }
+            g.stroke();
+          }
+        }
+        g.globalAlpha = 1;
       }
       cells.forEach((c, i) => {
-        const [x, y] = proj(c.soma), lit = litCells.has(i);
+        const [x, y] = proj(c.soma), on = litCells.has(i);
         g.beginPath();
-        g.arc(x, y, (lit ? 5.5 : 4.2) * sc, 0, Math.PI * 2);
-        g.fillStyle = lit ? LIT : "#8d95a3";
-        g.shadowBlur = lit ? 12 * sc : 0;
+        g.arc(x, y, (on ? 3.4 : 2.6) * sc * zoom, 0, Math.PI * 2);
+        g.fillStyle = on ? core : "#8d95a3";
+        g.shadowColor = lit;
+        g.shadowBlur = on ? 10 * sc : 0;
         g.fill();
       });
+      g.shadowBlur = 0;
       if (pulse && pulse.head) {
         const [x, y] = proj(pulse.head);
-        g.beginPath(); g.arc(x, y, 3.4 * sc, 0, Math.PI * 2);
-        g.fillStyle = "#ffffff"; g.shadowBlur = 16 * sc; g.fill();
+        g.beginPath();
+        g.arc(x, y, 2.8 * sc * zoom, 0, Math.PI * 2);
+        g.fillStyle = "#ffffff";
+        g.shadowColor = lit;
+        g.shadowBlur = 14 * sc;
+        g.fill();
+        g.shadowBlur = 0;
       }
-      g.shadowBlur = 0;
     }
 
-    function tick(now) {
-      const p = pulse, D = Math.min(1, (now - p.t0) / 3200) * p.total;
-      if (D >= p.total) {
-        p.edges.forEach(e => litEdges.add(e.id));
-        p.chain.forEach(c => litCells.add(c));
-        pulse = null;
-        render();
-        return;
+    // one animation frame: move the spike, draw, and keep going while there is something lit
+    function frame(now) {
+      raf = 0;
+      if (pulse) {
+        const D = Math.min(1, (now - pulse.t0) / 3200) * pulse.total;
+        if (D >= pulse.total) {
+          pulse.edges.forEach(e => litEdges.add(e.id));
+          pulse.chain.forEach(c => litCells.add(c));
+          pulse = null;
+        } else {
+          let k = 0;
+          while (pulse.cum[k + 1] <= D) { litEdges.add(pulse.edges[k].id); k++; }
+          const e = pulse.edges[k], f = (D - pulse.cum[k]) / (pulse.cum[k + 1] - pulse.cum[k]);
+          pulse.head = lerp(e.a, e.b, f);
+        }
       }
-      let k = 0;
-      while (p.cum[k + 1] <= D) { litEdges.add(p.edges[k].id); k++; }
-      const e = p.edges[k], f = (D - p.cum[k]) / (p.cum[k + 1] - p.cum[k]);
-      p.head = lerp(e.a, e.b, f);
       render();
-      raf = requestAnimationFrame(tick);
+      if (pulse || litEdges.size) schedule();
     }
+    function schedule() { if (!raf) raf = requestAnimationFrame(frame); }
 
     function fire(i) {
-      cancelAnimationFrame(raf);
       const r = route(i), cum = [0];
       r.edges.forEach(e => cum.push(cum[cum.length - 1] + len(add(e.b, mul(e.a, -1)))));
       pulse = { edges: r.edges, chain: r.chain, cum, total: cum[cum.length - 1], t0: performance.now(), head: null };
       litCells.add(i);
       const others = r.chain.length - 1;
       out.textContent = `Spike from cell ${i + 1}: it runs along the axons to ${others} other cell${others === 1 ? "" : "s"}. The path it took stays lit.`;
-      raf = requestAnimationFrame(tick);
+      schedule();
     }
 
-    canvas.addEventListener("click", e => {
-      const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-      let best = -1, bd = 16;
-      cells.forEach((c, i) => { const [cx, cy] = proj(c.soma), d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; best = i; } });
-      if (best >= 0) fire(best);
+    // touch and mouse: a short tap on a cell sends a spike; dragging turns and tilts; two fingers zoom
+    const pts = new Map();
+    let press = null, pinch = null;
+    const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+    canvas.addEventListener("pointerdown", e => {
+      canvas.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 1) press = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+      if (pts.size === 2) { press = null; pinch = { d: dist(), z: zoom }; }
     });
-    $("#nc-turn").oninput = ev => { turn = Number(ev.target.value) * Math.PI / 180; render(); };
+    canvas.addEventListener("pointermove", e => {
+      if (!pts.has(e.pointerId)) return;
+      const prev = pts.get(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2 && pinch) {
+        zoom = clamp(pinch.z * dist() / pinch.d, ZOOM_MIN, ZOOM_MAX);
+        sync(); schedule();
+        return;
+      }
+      if (pts.size === 1 && press && press.id === e.pointerId) {
+        if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) press.moved = true;
+        if (press.moved) {
+          turn += (e.clientX - prev.x) * 0.01;
+          tilt = clamp(tilt + (e.clientY - prev.y) * 0.01, -1.4, 1.4);
+          sync(); schedule();
+        }
+      }
+    });
+    const release = e => {
+      if (press && press.id === e.pointerId && e.type === "pointerup" && !press.moved && performance.now() - press.t < 600) {
+        const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+        let best = -1, bd = 16;
+        cells.forEach((c, i) => { const [cx, cy] = proj(c.soma), d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; best = i; } });
+        if (best >= 0) fire(best);
+      }
+      pts.delete(e.pointerId);
+      if (pts.size < 2) pinch = null;
+      if (press && press.id === e.pointerId) press = null;
+    };
+    canvas.addEventListener("pointerup", release);
+    canvas.addEventListener("pointercancel", release);
+    canvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      zoom = clamp(zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08), ZOOM_MIN, ZOOM_MAX);
+      sync(); schedule();
+    }, { passive: false });
+
+    $("#nc-turn").oninput = ev => { turn = Number(ev.target.value) * Math.PI / 180; schedule(); };
+    $("#nc-tilt").oninput = ev => { tilt = Number(ev.target.value) * Math.PI / 180; schedule(); };
+    $("#nc-zoom").oninput = ev => { zoom = Number(ev.target.value) / 100; schedule(); };
     $("#nc-clear").onclick = () => {
-      cancelAnimationFrame(raf);
       pulse = null; litEdges.clear(); litCells.clear();
       out.textContent = "Cleared. Tap a cell body to start.";
-      render();
+      schedule();
     };
-    const onResize = () => { resize(); render(); };
+    const onResize = () => { resize(); schedule(); };
     window.addEventListener("resize", onResize);
     resize();
-    render();
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", onResize); };
+    sync();
+    schedule();
+    return () => { cancelAnimationFrame(raf); raf = 0; pulse = null; window.removeEventListener("resize", onResize); };
   },
+
 };

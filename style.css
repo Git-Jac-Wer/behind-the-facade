@@ -158,12 +158,17 @@ code { font-family: var(--f-mono); font-size: .88em; background: color-mix(in sr
 .spread-top > span:first-child { text-align: center; }
 .spread-top > span:last-child { text-align: right; }
 /* four stamps across: two per page, always */
-.spread-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.4cqi 3.2cqi; align-content: start; }
+.spread-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 4cqi minmax(0, 1fr) minmax(0, 1fr); column-gap: 0; row-gap: 2.4cqi; align-content: start; }
+/* the spine is an empty track in the middle, so no stamp can cross it */
+.spread-grid > .slot:nth-child(4n+1) { grid-column: 1; }
+.spread-grid > .slot:nth-child(4n+2) { grid-column: 2; }
+.spread-grid > .slot:nth-child(4n+3) { grid-column: 4; }
+.spread-grid > .slot:nth-child(4n+4) { grid-column: 5; }
 .slot { display: grid; min-width: 0; justify-items: center; gap: 0.6cqi; text-align: center; padding: 0.4cqi 0; }
-.slot .stamp, .slot .empty { width: 20cqi; aspect-ratio: 1; }   /* fits inside its page, even when tilted */
+.slot .stamp, .slot .empty { width: 21cqi; aspect-ratio: 1; }
 .empty { border: 2px dashed var(--paper-line); border-radius: 50%; display: grid; place-items: center; color: #9aa196; }
 .empty svg { width: 42%; }
-.slot .t { font-size: max(9.5px, 1.6cqi); font-weight: 600; line-height: 1.25; }
+.slot .t { font-size: max(8.5px, 1.4cqi); font-weight: 600; line-height: 1.25; }
 .complete { border: 1.5px solid var(--good); color: var(--good); border-radius: 8px; padding: 12px 14px; font-weight: 600; text-align: center; }
 .notice { border: 1.5px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px 14px; }
 
@@ -289,10 +294,11 @@ pre.code i { font-style: normal; color: #8fb0e8; }
 .cs-bar { display: flex; gap: 12px; align-items: center; }
 .cs-bar input { flex: 1; accent-color: var(--cover); }
 .sp-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.sp-path { flex-direction: column; }
-.sp-part, .sp-slot { font: 500 .85rem/1.2 var(--f-body); border: 1.5px dashed var(--line); border-radius: 10px; padding: 9px 11px; background: transparent; color: var(--muted); text-align: left; }
-.sp-part { border-style: solid; background: var(--surface); color: var(--fg); cursor: pointer; }
-.sp-slot.filled { border-style: solid; color: var(--fg); cursor: pointer; width: 100%; }
+.sp-part { display: grid; justify-items: center; gap: 4px; flex: 1 1 64px; max-width: 110px; min-width: 0; border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 6px; background: var(--surface); color: var(--fg); font: 500 .8rem/1.2 var(--f-body); cursor: pointer; }
+.sp-part .sp-icon { width: 100%; max-width: 72px; height: auto; display: block; }
+.sp-part span { text-align: center; }
+.sp-part.on { opacity: .45; }
+.sp-part[aria-pressed="true"] { border-color: var(--cover); border-width: 2px; }
 .spectrum { background: #07090d; border-radius: 10px; }
 .result-bad { color: var(--bad); }
 .hint-line { color: var(--muted); font-size: .92rem; }
@@ -304,7 +310,10 @@ pre.code i { font-style: normal; color: #8fb0e8; }
 .printer { width: 150px; height: auto; display: block; }
 .printer.done { cursor: pointer; }
 .printed { transform: none !important; }
-.wgt canvas { display: block; margin: 0 auto; max-width: 360px; border-radius: 12px; background: #07090d; cursor: pointer; }
+.wgt canvas { display: block; margin: 0 auto; max-width: 360px; border-radius: 12px; background: #07090d; cursor: pointer; touch-action: none; }
+.wgt video { width: 100%; display: block; border-radius: 12px; background: #000; }
+.nc-controls { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; }
+.nc-controls input { width: 100%; accent-color: var(--cover); }
 .legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .88rem; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
 
