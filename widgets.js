@@ -180,13 +180,13 @@ const WIDGETS = {
       if (k === "flame") return `<path d="M${x - 8} ${b + 8} Q${x - 11} ${b - 12} ${x} ${b - 24} Q${x + 11} ${b - 12} ${x + 8} ${b + 8} Z" fill="${s.flame}"/><rect x="${x - 12}" y="${b + 8}" width="24" height="7" rx="2" fill="#5b6770"/>`;
       if (k === "slit") return `<rect x="${x - 3}" y="${b - 34}" width="6" height="30" fill="#2c383e"/><rect x="${x - 3}" y="${b + 4}" width="6" height="30" fill="#2c383e"/>`;
       if (k === "prism") return `<polygon points="${x - 16},${b + 14} ${x + 16},${b + 14} ${x},${b - 18}" fill="#dff3f7" fill-opacity=".75" stroke="#5a7a85" stroke-width="1.5" stroke-linejoin="round"/>`;
-      // telescope: the eye from the sketch, turned to face the other way. The big lens (the pupil)
-      // is at the front, where the light comes in; the narrow end is at the back, where you look.
-      const ax = x + 20, lx = x - 21;
-      return `<path d="M${lx + 4} ${b - 24} Q${lx} ${b - 33} ${lx - 4} ${b - 37} M${lx + 8} ${b - 24} Q${lx + 5} ${b - 31} ${lx + 2} ${b - 35}" fill="none" stroke="#2c383e" stroke-width="1.6" stroke-linecap="round"/>
-        <polygon points="${ax},${b} ${lx + 2},${b - 24} ${lx + 2},${b + 24}" fill="#dfe8ec" fill-opacity=".6" stroke="#2c383e" stroke-width="1.6" stroke-linejoin="round"/>
-        <ellipse cx="${lx}" cy="${b}" rx="6.5" ry="17" fill="#2c383e"/>
-        <ellipse cx="${lx - 2.5}" cy="${b}" rx="2.2" ry="9" fill="#ffffff"/>`;
+      // telescope: a cylinder, the light coming in at its left end, and the eye from the sketch
+      // next to it, looking the other way
+      return `<path d="M${x - 22} ${b - 7} L${x + 12} ${b - 7} L${x + 15} ${b - 3} L${x + 15} ${b + 3} L${x + 12} ${b + 7} L${x - 22} ${b + 7} Z" fill="#c9d6da" stroke="#3d4a50" stroke-width="1.4" stroke-linejoin="round"/>
+        <ellipse cx="${x - 22}" cy="${b}" rx="3.5" ry="7" fill="#e6e9ff" stroke="#3d4a50" stroke-width="1.4"/>
+        <path d="M${x + 22.5} ${b - 9.5} L${x + 31} ${b} L${x + 22.5} ${b + 9.5}" fill="none" stroke="#2c383e" stroke-width="1.6" stroke-linejoin="round"/>
+        <ellipse cx="${x + 20}" cy="${b}" rx="1.6" ry="3.4" fill="#2c383e"/>
+        <path d="M${x + 22.5} ${b - 9.5} Q${x + 21} ${b - 12} ${x + 21.5} ${b - 14.5} M${x + 24} ${b - 9.5} Q${x + 25} ${b - 12.5} ${x + 26} ${b - 15}" fill="none" stroke="#2c383e" stroke-width="1.3" stroke-linecap="round"/>`;
     }
     const icon = k => `<svg class="sp-icon" viewBox="0 -12 70 66" aria-hidden="true">${part(k, 35, B)}</svg>`;
 
@@ -205,7 +205,7 @@ const WIDGETS = {
       const beam = {
         smear: `<rect x="${x0}" y="${BEAM - 9}" width="${x1 - x0}" height="18" fill="url(#sp-rb)" opacity=".8"/>`,
         white: `<rect x="${x0}" y="${BEAM - 5}" width="${x1 - x0}" height="10" fill="#f4f7f9" opacity=".75"/>`,
-        sharp: `<line x1="${x0}" y1="${BEAM}" x2="${x1 - 21}" y2="${BEAM}" stroke="${SAMPLES[sample].line}" stroke-width="2.4"/><line x1="${x0}" y1="${BEAM}" x2="${x1 - 21}" y2="${BEAM}" stroke="#fff" stroke-width=".8" opacity=".8"/>`,
+        sharp: `<line x1="${x0}" y1="${BEAM}" x2="${x1 - 22}" y2="${BEAM}" stroke="${SAMPLES[sample].line}" stroke-width="2.4"/><line x1="${x0}" y1="${BEAM}" x2="${x1 - 22}" y2="${BEAM}" stroke="#fff" stroke-width=".8" opacity=".8"/>`,
       }[state.kind] || "";
       const pads = PADS.map((x, i) => {
         const k = slots[i];
@@ -256,8 +256,8 @@ const WIDGETS = {
      A network of nerve cells in a cube, drawn in 3D on a canvas. Drag to
      turn the cube and move it up and down; pinch, scroll or use the sliders
      to zoom. Tap a cell body to send a spike: it runs along the axons from
-     cell to cell, and the path it takes stays lit (in a colour that
-     slowly shifts from pink to orange). Illustration only: the cells are
+     cell to cell, and the path it takes stays lit, with a gradient from
+     pink to orange along its length. Illustration only: the cells are
      made up.
      ------------------------------------------------------------------- */
   neuronCube(box, opt, st) {
@@ -347,7 +347,9 @@ const WIDGETS = {
       </div>`;
     const $ = sel => box.querySelector(sel);
     const canvas = $("canvas"), g = canvas.getContext("2d"), out = $("#nc-out");
-    const litEdges = new Set(), litCells = new Set();
+    const litEdges = new Map(), litCells = new Set();   // lit edge id -> its place along the spike (0 to 1)
+    // colour along a spike: pink where it starts, orange where it ends, with a slight shimmer over time
+    const hueAt = (p, now) => ((330 + 50 * p + 10 * Math.sin(now / 1500 + 3 * p)) % 360 + 360) % 360;
     let W = 300, H = 270, turn = 0.6, tilt = 0.25, zoom = 1, pulse = null, raf = 0;
 
     // turn around the up-down axis, tilt towards or away from you, then draw in perspective
@@ -376,8 +378,7 @@ const WIDGETS = {
     };
 
     function render() {
-      const sc = W / 360, hue = (350 + 30 * Math.sin(performance.now() / 1800)) % 360;   // pink (320) to orange (20)
-      const lit = `hsl(${hue.toFixed(0)} 100% 60%)`, core = `hsl(${hue.toFixed(0)} 100% 80%)`;
+      const sc = W / 360, now = performance.now(), cellLit = "hsl(340 100% 70%)";
       g.fillStyle = "#07090d";
       g.fillRect(0, 0, W, H);
       g.lineCap = "round";
@@ -399,18 +400,21 @@ const WIDGETS = {
         g.stroke();
       }
       if (litEdges.size) {
-        // lit paths: a soft glow, then a brighter core
+        // every lit edge keeps its own colour along the spike: the lines are drawn together by
+        // colour and thickness, so the spike shows a gradient from pink to orange
+        const groups = new Map();
+        for (const [id, p] of litEdges) {
+          const e = edges[id], hue = Math.round(hueAt(p, now) / 4) * 4, key = hue + "|" + e.w.toFixed(2);
+          if (!groups.has(key)) groups.set(key, { hue, w: e.w, list: [] });
+          groups.get(key).list.push(e);
+        }
         for (const pass of [0, 1]) {
-          g.strokeStyle = pass === 0 ? lit : core;
-          g.globalAlpha = pass === 0 ? 0.3 : 1;
-          for (const bk of BUCKETS) {
-            g.lineWidth = Math.max(0.6, bk.w * sc * zoom * 0.7 * (pass === 0 ? 4.5 : 1.6));
+          for (const gr of groups.values()) {
+            g.strokeStyle = `hsl(${gr.hue} 100% ${pass === 0 ? 60 : 80}%)`;
+            g.globalAlpha = pass === 0 ? 0.3 : 1;
+            g.lineWidth = Math.max(0.6, gr.w * sc * zoom * 0.7 * (pass === 0 ? 4.5 : 1.6));
             g.beginPath();
-            for (const e of bk.list) {
-              if (!litEdges.has(e.id)) continue;
-              const p = proj(e.a), q = proj(e.b);
-              g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]);
-            }
+            for (const e of gr.list) { const p = proj(e.a), q = proj(e.b); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); }
             g.stroke();
           }
         }
@@ -420,8 +424,8 @@ const WIDGETS = {
         const [x, y] = proj(c.soma), on = litCells.has(i);
         g.beginPath();
         g.arc(x, y, (on ? 3.4 : 2.6) * sc * zoom, 0, Math.PI * 2);
-        g.fillStyle = on ? core : "#8d95a3";
-        g.shadowColor = lit;
+        g.fillStyle = on ? cellLit : "#8d95a3";
+        g.shadowColor = cellLit;
         g.shadowBlur = on ? 10 * sc : 0;
         g.fill();
       });
@@ -431,7 +435,7 @@ const WIDGETS = {
         g.beginPath();
         g.arc(x, y, 2.8 * sc * zoom, 0, Math.PI * 2);
         g.fillStyle = "#ffffff";
-        g.shadowColor = lit;
+        g.shadowColor = `hsl(${hueAt(pulse.p || 0, now).toFixed(0)} 100% 70%)`;
         g.shadowBlur = 14 * sc;
         g.fill();
         g.shadowBlur = 0;
@@ -444,14 +448,15 @@ const WIDGETS = {
       if (pulse) {
         const D = Math.min(1, (now - pulse.t0) / 3200) * pulse.total;
         if (D >= pulse.total) {
-          pulse.edges.forEach(e => litEdges.add(e.id));
+          pulse.edges.forEach((e, k) => litEdges.set(e.id, pulse.frac[k]));
           pulse.chain.forEach(c => litCells.add(c));
           pulse = null;
         } else {
           let k = 0;
-          while (pulse.cum[k + 1] <= D) { litEdges.add(pulse.edges[k].id); k++; }
+          while (pulse.cum[k + 1] <= D) { litEdges.set(pulse.edges[k].id, pulse.frac[k]); k++; }
           const e = pulse.edges[k], f = (D - pulse.cum[k]) / (pulse.cum[k + 1] - pulse.cum[k]);
           pulse.head = lerp(e.a, e.b, f);
+          pulse.p = D / pulse.total;
         }
       }
       render();
@@ -462,7 +467,9 @@ const WIDGETS = {
     function fire(i) {
       const r = route(i), cum = [0];
       r.edges.forEach(e => cum.push(cum[cum.length - 1] + len(add(e.b, mul(e.a, -1)))));
-      pulse = { edges: r.edges, chain: r.chain, cum, total: cum[cum.length - 1], t0: performance.now(), head: null };
+      const total = cum[cum.length - 1];
+      const frac = r.edges.map((e, k) => (cum[k] + cum[k + 1]) / 2 / total);   // each edge's place along the spike
+      pulse = { edges: r.edges, chain: r.chain, cum, total, frac, t0: performance.now(), head: null, p: 0 };
       litCells.add(i);
       const others = r.chain.length - 1;
       out.textContent = `Spike from cell ${i + 1}: it runs along the axons to ${others} other cell${others === 1 ? "" : "s"}.`;
