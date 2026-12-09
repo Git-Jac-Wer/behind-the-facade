@@ -26,7 +26,7 @@ const SITE = {
   place: "A campus trail · Im Neuenheimer Feld, Heidelberg",
 
   // One or two sentences under the title on the passport page.
-  intro: "Exhibits in the physics buildings of Im Neuenheimer Feld. Scan the QR code next to each one, find out what it shows, and collect its stamp in your passport.",
+  intro: "Exhibits and research projects in the buildings EINC (European Institute for Neuromorphic Computing), IMSEAM (Institute for Molecular Systems Engineering and Advanced Materials), PI (Physikalisches Institut) and KIP (Kirchhoff-Institut für Physik) in Im Neuenheimer Feld.",
 
   // The public address of the website once it is online, ending in "/".
   // Example: "https://our-group.github.io/behind-the-facade/"
