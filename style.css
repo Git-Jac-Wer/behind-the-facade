@@ -112,33 +112,39 @@ code { font-family: var(--f-mono); font-size: .88em; background: color-mix(in sr
 
 /* The passport is one double page, printed like the inside of a German
    passport: cream paper with a fine pattern, a small light-red header with a
-   dotted rule, page numbers in the corners and the university seal in light
-   red in the middle. The stamps flow across both pages in collection order. */
+   dotted rule and the university seal in light red in the middle. The stamps
+   flow across both pages in collection order.
+   The passport is designed in one unit that scales with its width (cqi, a
+   percentage of the passport's width). Stamps and the page keep the same
+   proportions on every device; only the overall size changes. The page is
+   about 11 : 8 (two pages of roughly 11 x 16) and only grows taller when
+   there are more stamps than fit. */
 .passport {
   --pp-paper: #f6f1e2;
   --pp-edge: #ddd3bb;
   --pp-red: #b9575f;
   --pp-ink: #2a2a33;
+  container-type: inline-size;
   color: var(--pp-ink);
 }
 .spread {
-  position: relative; display: grid; gap: 12px; align-content: start;
-  min-height: 380px; padding: 14px 14px 12px;
+  position: relative; display: grid; gap: 2.6cqi; align-content: start;
+  min-height: calc(100cqi / 1.375); padding: 3.4cqi 3.4cqi 3cqi;
   border-radius: 4px 6px 6px 4px;
   background:
     url("images/heidelberg-seal.png") 12.1% 50% / 34% auto no-repeat,
     url("images/heidelberg-seal.png") 87.9% 50% / 34% auto no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M0 12L12 0 24 12 12 24Z' fill='none' stroke='%23a98a6c' stroke-opacity='.2' stroke-width='.5'/%3E%3Ccircle cx='12' cy='12' r='5' fill='none' stroke='%23a98a6c' stroke-opacity='.2' stroke-width='.5'/%3E%3C/svg%3E") 0 0 / 24px 24px,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M0 12L12 0 24 12 12 24Z' fill='none' stroke='%23a98a6c' stroke-opacity='.2' stroke-width='.5'/%3E%3Ccircle cx='12' cy='12' r='5' fill='none' stroke='%23a98a6c' stroke-opacity='.2' stroke-width='.5'/%3E%3C/svg%3E") 0 0 / 2.4cqi 2.4cqi,
     var(--pp-paper);
   /* outer edges of the pages, and the stack of page edges under the book */
   box-shadow:
-    inset 0 0 26px rgba(90, 60, 30, .12),
+    inset 0 0 2.6cqi rgba(90, 60, 30, .12),
     0 1px 0 #ece4d0, 0 2px 0 var(--pp-edge), 0 3px 0 #ece4d0, 0 4px 0 #d2c7ad,
     0 10px 18px -8px rgba(40, 30, 20, .45);
 }
 /* the spine: both pages curve down into the middle */
 .spread::before {
-  content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 48px; margin-left: -24px; pointer-events: none;
+  content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 7cqi; margin-left: -3.5cqi; pointer-events: none;
   background: linear-gradient(90deg, rgba(70, 50, 30, 0), rgba(70, 50, 30, .07) 30%, rgba(70, 50, 30, .22) 50%, rgba(70, 50, 30, .07) 70%, rgba(70, 50, 30, 0));
 }
 /* a fine line where the two pages meet */
@@ -147,25 +153,21 @@ code { font-family: var(--f-mono); font-size: .88em; background: color-mix(in sr
   background: rgba(90, 60, 30, .28); box-shadow: 1px 0 0 rgba(255, 255, 255, .45);
 }
 /* header: one cell per page, so the spine splits it */
-.spread-top { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
-.spread-top > span { font: 500 .82rem/1 var(--f-body); color: var(--pp-red); }
+.spread-top { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6cqi; }
+.spread-top > span { font: 500 max(11px, 2.1cqi)/1 var(--f-body); color: var(--pp-red); padding-bottom: 0.8cqi; background: radial-gradient(circle, var(--pp-red) .75px, transparent 1px) 0 100% / 5px 2px repeat-x; }
 .spread-top > span:first-child { text-align: center; }
 .spread-top > span:last-child { text-align: right; }
-.spread-top > span { padding-bottom: 7px; background: radial-gradient(circle, var(--pp-red) .75px, transparent 1px) 0 100% / 5px 2px repeat-x; }
-.spread-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; align-content: start; }
-.slot { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 6px 2px; }
-.slot .stamp, .slot .empty { width: min(116px, 100%); aspect-ratio: 1; }
+/* four stamps across: two per page, always */
+.spread-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.4cqi 3.2cqi; align-content: start; }
+.slot { display: grid; justify-items: center; gap: 0.6cqi; text-align: center; padding: 0.4cqi 0; }
+.slot .stamp, .slot .empty { width: 17cqi; aspect-ratio: 1; }
 .empty { border: 2px dashed var(--paper-line); border-radius: 50%; display: grid; place-items: center; color: #9aa196; }
 .empty svg { width: 42%; }
-.slot .t { font-size: .82rem; font-weight: 600; line-height: 1.25; }
-.slot .s { font: 400 .68rem/1.3 var(--f-mono); color: #5a6372; }
+.slot .t { font-size: max(11px, 1.9cqi); font-weight: 600; line-height: 1.25; }
+.slot .s { font: 400 max(9.5px, 1.45cqi)/1.3 var(--f-mono); color: #5a6372; }
 .complete { border: 1.5px solid var(--good); color: var(--good); border-radius: 8px; padding: 12px 14px; font-weight: 600; text-align: center; }
 .notice { border: 1.5px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px 14px; }
 
-@media (min-width: 600px) {
-  .spread { padding: 18px 22px 16px; }
-  .spread-grid { grid-template-columns: repeat(4, 1fr); }
-}
 
 /* ---------- map ---------- */
 .mapcard { background: var(--paper); color: var(--paper-fg); border-radius: 14px; padding: 14px; display: grid; gap: 12px; }
