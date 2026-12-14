@@ -661,7 +661,7 @@
   /* ------------------------------------------------------------------
      9. SWITCHING PAGES
      The part of the address after # decides what is shown:
-       (nothing) or #passport   → passport
+       (nothing)                → passport (#passport is removed from the address)
        #map                     → passport, scrolled to the map
        #station-id              → that station
        #qr                      → QR code signs
@@ -690,6 +690,8 @@
     if (cleanup) { try { cleanup(); } catch (e) {} cleanup = null; }
     let h = "";
     try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { h = location.hash.slice(1); }
+    // "#passport" is not part of the address: it is removed, and the passport is shown
+    if (h === "passport") { history.replaceState(null, "", location.pathname + location.search); h = ""; }
     const org = isOrganiser();
     $(".foot-links").hidden = !org;
     updatePill();
