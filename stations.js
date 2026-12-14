@@ -11,7 +11,7 @@
      likely broke a comma or a quote: open the browser console (F12)
      and it tells you the line number.
    - The full explanation with examples is on the page itself:
-     open  index.html?organiser#guide (organisers only, see the guide)
+     open  organiser.html on your own computer (not published, see the guide)
    ===================================================================== */
 
 

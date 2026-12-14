@@ -1,0 +1,6 @@
+# Organiser pages: not published, they stay on the organiser's computer
+organiser.html
+organiser.js
+
+# macOS
+.DS_Store

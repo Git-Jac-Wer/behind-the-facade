@@ -4,11 +4,11 @@ A QR-code trail through four physics buildings in Im Neuenheimer Feld (IMSEAM, E
 Visitors scan a code next to an exhibit, read about it on their phone, and collect a stamp in a digital passport.
 
 The full guide, with a live stamp gallery and every field explained, is built into the site:
-open `index.html?organiser#guide` in the browser and go to **How this site works**. Without `?organiser` the guide and QR pages are hidden, as they are for visitors.
+open `organiser.html` on your computer and go to **How this site works**. This page is not published, so visitors never see it.
 
 ## Try it
 
-Double-click `index.html`. It opens in your browser and shows the visitor view, like the real site
+Double-click `index.html` for the visitor site. Double-click `organiser.html` for the guide and the QR codes
 (stamps are saved in that browser).
 
 ## What to edit
@@ -19,7 +19,9 @@ Double-click `index.html`. It opens in your browser and shows the visitor view, 
 | `images/` | Photos (about 1400 px on the long side, under ~300 KB each). |
 | `widgets.js` | Interactive add-ons, e.g. the pendulum time bar. |
 | `style.css` | Colours and fonts (colours at the top). |
-| `app.js`, `index.html`, `vendor/` | Logic, page skeleton, QR library. No need to touch. |
+| `app.js`, `index.html` | Logic and page skeleton for visitors. No need to touch. |
+| `organiser.html`, `organiser.js` | Guide and QR codes. Not published: they stay on your computer. |
+| `vendor/` | QR code library. No need to touch. |
 
 ## Add a station
 
@@ -39,16 +41,16 @@ Or use your own picture with `image: "images/stamps/name.png"`.
 
 ## Put it online (GitHub Pages)
 
-1. New public repository on github.com → **Add file → Upload files** → drag in the whole folder content.
+1. New public repository on github.com → **Add file → Upload files** → drag in the visitor files only (not `organiser.html` or `organiser.js`).
 2. **Settings → Pages** → Branch `main`, folder `/ (root)` → Save.
 3. The site is live at `https://USERNAME.github.io/REPOSITORY/` after about a minute.
 4. Put that address into `url` at the top of `stations.js`.
 
 ## QR codes
 
-Open the site online with `?organiser` at the end of the address (e.g. `…/behind-the-facade/?organiser`) and go to **QR codes** (`#qr`). It makes one printable A6 sign per station
+Open `organiser.html` on your computer and go to **QR codes** (`#qr`). It makes one printable A6 sign per station
 (code = website address + `#` + station id). Test every code with a phone, then download and print.
-Visitors never see the QR code page or the guide; the `?organiser` address only has to be opened once, the browser remembers it.
+The QR code page is not published, so visitors never see it.
 Texts, photos and stamps can change later without reprinting; only a new address or id needs new codes.
 
 ## Good to know

@@ -8,9 +8,8 @@
      4. Passport page (one double page with all stamps)
      5. Map (a simplified 3D model of the buildings)
      6. Station page
-     7. QR code signs
-     8. Organiser guide
-     9. Switching between pages (the part after # in the address)
+     7. Switching between pages (the part after # in the address)
+     The QR code signs and the organiser guide are in organiser.js (not published).
    ===================================================================== */
 (function () {
   "use strict";
@@ -544,147 +543,14 @@
 
 
   /* ------------------------------------------------------------------
-     7. QR CODE SIGNS
-     One printable sign (A6, 300 dpi) per station. The code contains
-     website-address#station-id.
-     ------------------------------------------------------------------ */
-  const BASE_KEY = "btf-qr-base";
-  function defaultBase() {
-    if (SITE.url) return SITE.url;
-    try { const saved = localStorage.getItem(BASE_KEY); if (saved) return saved; } catch (e) {}
-    if (/^https?:$/.test(location.protocol) && !/claude|anthropic|usercontent|localhost|127\.0\.0\.1/i.test(location.hostname)) return location.origin + location.pathname;
-    return "";
-  }
-  function normBase(v) {
-    v = String(v || "").trim().split("#")[0];
-    if (!v) return "";
-    if (!/^[a-z]+:/i.test(v)) v = "https://" + v;
-    try { const u = new URL(v); if (!/\/$|\.html?$/i.test(u.pathname)) u.pathname += "/"; return u.href; } catch (e) { return v; }
-  }
-  const isTopWindow = (() => { try { return window.top === window.self; } catch (e) { return false; } })();
-
-  let qrTimer = null;
-  function renderQR() {
-    const inp = $("#qr-base");
-    if (!inp.dataset.ready) {
-      inp.dataset.ready = "1";
-      inp.value = defaultBase();
-      inp.addEventListener("input", () => {
-        try { localStorage.setItem(BASE_KEY, inp.value.trim()); } catch (e) {}
-        clearTimeout(qrTimer); qrTimer = setTimeout(drawSigns, 350);
-      });
-    }
-    drawSigns();
-  }
-
-  async function drawSigns() {
-    const base = normBase($("#qr-base").value);
-    const hint = $("#qr-hint"), grid = $("#qr-grid");
-    if (typeof makeQR !== "function") { hint.innerHTML = `<span class="warn">The QR code file (vendor/qrcode.js) is missing.</span>`; grid.innerHTML = ""; return; }
-    if (!base) { hint.textContent = "Enter the public address of the website to make the codes."; grid.innerHTML = ""; return; }
-    const local = /^file:|localhost|127\.0\.0\.1/i.test(base);
-    hint.innerHTML = local
-      ? `<span class="warn">This address only works on this computer. Put the site online first and use that address.</span>`
-      : (SITE.url ? "Test every code with a phone before printing." : `Test every code with a phone. Tip: put this address into <code>url</code> in stations.js so it is filled in for everyone.`);
-    try { await document.fonts.ready; } catch (e) {}
-    grid.innerHTML = STATIONS.map(st => {
-      const url = base + "#" + st.id;
-      const png = signCanvas(st, url).toDataURL("image/png");
-      return `<div class="qr-card">
-        <img src="${png}" alt="QR sign for ${esc(st.title)}">
-        <div class="row">
-          ${isTopWindow ? `<a class="btn small primary" href="${png}" download="sign-${esc(st.id)}.png">Download PNG</a>` : ""}
-          <a class="btn small" href="#${esc(st.id)}">Open station</a>
-        </div>
-        ${isTopWindow ? "" : `<span class="hint">Right-click or long-press the sign to save it.</span>`}
-        <span class="u">${esc(url)}</span>
-      </div>`;
-    }).join("");
-  }
-
-  function wrapText(g, text, x, y, maxW, lineH, maxLines) {
-    const words = String(text).split(/\s+/); let line = "", lines = [];
-    for (const w of words) {
-      const test = line ? line + " " + w : w;
-      if (g.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test;
-    }
-    if (line) lines.push(line);
-    lines = lines.slice(0, maxLines || 99);
-    lines.forEach((l, i) => g.fillText(l, x, y + i * lineH));
-    return lines.length;
-  }
-
-  function signCanvas(st, url) {
-    const W = 1240, H = 1748, c = document.createElement("canvas");
-    c.width = W; c.height = H;
-    const g = c.getContext("2d"), b = buildingOf(st), ink = inkOf(st);
-    g.fillStyle = "#ffffff"; g.fillRect(0, 0, W, H);
-    // Top band with the trail name
-    g.fillStyle = "#6b1d2b"; g.fillRect(0, 0, W, 250);
-    g.fillStyle = "#f0e1c0";
-    g.font = `800 100px ${FONT_DISPLAY}`; g.fillText(SITE.title.toUpperCase(), 90, 145);
-    g.font = `500 34px ${FONT_MONO}`; g.fillText(`STATION ${numberOf(st)} OF ${STATIONS.length}  ·  ${b.code}  ·  ${b.address}`, 90, 207);
-    // Station name
-    g.fillStyle = "#1b2230"; g.font = `800 96px ${FONT_DISPLAY}`;
-    const lines = wrapText(g, st.title.toUpperCase(), 90, 380, W - 180, 96, 2);
-    // QR code with a quiet zone of 4 modules
-    const q = makeQR(url), cell = Math.floor(720 / (q.size + 8)), qs = cell * (q.size + 8);
-    const qx = Math.round((W - qs) / 2), qy = lines > 1 ? 560 : 500;
-    g.fillStyle = "#000000";
-    for (let r = 0; r < q.size; r++) for (let k = 0; k < q.size; k++) if (q.isDark(r, k)) g.fillRect(qx + (k + 4) * cell, qy + (r + 4) * cell, cell, cell);
-    g.strokeStyle = ink; g.lineWidth = 12; g.strokeRect(qx - 6, qy - 6, qs + 12, qs + 12);
-    // Instructions and address
-    g.fillStyle = "#1b2230"; g.font = `600 46px ${FONT_SANS}`;
-    wrapText(g, "Scan with your phone camera to open this station and collect its stamp.", 90, qy + qs + 110, W - 180, 62, 3);
-    g.fillStyle = "#5a6372"; g.font = `400 28px ${FONT_MONO}`;
-    wrapText(g, url, 90, H - 90, W - 180, 36, 2);
-    return c;
-  }
-
-
-  /* ------------------------------------------------------------------
-     8. ORGANISER GUIDE
-     The text is in index.html; here we only add the live stamp gallery.
-     ------------------------------------------------------------------ */
-  function renderGuide() {
-    const shapes = ["circle", "hexagon", "square", "ticket"];
-    const icons = Object.keys(ICONS);
-    const samples = icons.map((icon, i) => ({
-      id: "sample-" + icon, building: STATIONS[0] ? STATIONS[0].building : "",
-      title: icon, stamp: { shape: shapes[i % shapes.length], icon, ink: ["#2447a6", "#1f7a55", "#b0262c", "#c0306f", "#6a3e9e", "#b5561b", "#1b2230"][i % 7], label: icon },
-    }));
-    $("#stamp-gallery").innerHTML = samples.map(s => `<figure>${stampSVG(s, fmtDate())}<figcaption>shape: "${s.stamp.shape}"<br>icon: "${s.stamp.icon}"</figcaption></figure>`).join("");
-    document.querySelectorAll(".toc a").forEach(a => a.onclick = e => { e.preventDefault(); const t = document.getElementById(a.dataset.jump); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); });
-  }
-
-
-  /* ------------------------------------------------------------------
-     9. SWITCHING PAGES
+     SWITCHING PAGES
      The part of the address after # decides what is shown:
        (nothing)                → passport (#passport is removed from the address)
        #map                     → passport, scrolled to the map
        #station-id              → that station
-       #qr                      → QR code signs
-       #guide                   → this guide
      ------------------------------------------------------------------ */
-  const VIEWS = ["passport", "station", "qr", "guide"];
+  const VIEWS = ["passport", "station"];
   function show(name) { VIEWS.forEach(v => { $("#view-" + v).hidden = v !== name; }); }
-
-  /* The QR sign page and this guide are for organisers only, so visitors who
-     scan a code never see them. An organiser opens the address once with
-     ?organiser at the end; the browser remembers it. ?organiser=off forgets it.
-     This works the same on your own computer: index.html?organiser */
-  const ORG_KEY = "btf-organiser";
-  function isOrganiser() {
-    try {
-      const q = new URLSearchParams(location.search);
-      if (q.has("organiser")) {
-        if (q.get("organiser") === "off") localStorage.removeItem(ORG_KEY);
-        else localStorage.setItem(ORG_KEY, "1");
-      }
-    } catch (e) {}
-    try { return localStorage.getItem(ORG_KEY) === "1"; } catch (e) { return false; }
-  }
 
   function route() {
     if (cleanup) { try { cleanup(); } catch (e) {} cleanup = null; }
@@ -692,12 +558,8 @@
     try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { h = location.hash.slice(1); }
     // "#passport" is not part of the address: it is removed, and the passport is shown
     if (h === "passport") { history.replaceState(null, "", location.pathname + location.search); h = ""; }
-    const org = isOrganiser();
-    $(".foot-links").hidden = !org;
     updatePill();
     if (S[h]) { show("station"); renderStation(S[h]); window.scrollTo(0, 0); }
-    else if (org && h === "qr") { show("qr"); renderQR(); window.scrollTo(0, 0); }
-    else if (org && h === "guide") { show("guide"); renderGuide(); window.scrollTo(0, 0); }
     else if (h === "map") { show("passport"); renderPassport(); const m = $("#map"); if (m) m.scrollIntoView(); }
     else {
       show("passport");
@@ -706,6 +568,10 @@
       window.scrollTo(0, 0);
     }
   }
+
+  // Shared with organiser.js (the organiser page only): stamps, icons and drawing helpers.
+  window.BTF = { esc, stampSVG, fmtDate, ICONS, numberOf, inkOf, buildingOf, FONT_DISPLAY, FONT_MONO, FONT_SANS };
+  if (window.ORGANISER_PAGE) return;   // the organiser page shows its own pages (organiser.js)
 
   window.addEventListener("hashchange", route);
   window.addEventListener("storage", e => { if (e.key === KEY) { stamps = loadStamps(); route(); } });
